@@ -67,7 +67,7 @@ erDiagram
 ## Структура проекта
 
 ```text
-beauty salon api/
+beauty-salon-api/
 ├── prisma/
 │   ├── migrations/        # SQL-миграции Prisma
 │   ├── schema.prisma      # Схема моделей и связей БД
@@ -101,8 +101,8 @@ beauty salon api/
 
 ### 3. Установка зависимостей и настройка `.env`
 ```bash
-git clone <URL_ВАШЕГО_РЕПОЗИТОРИЯ>
-cd "beauty salon api"
+git clone https://github.com/trill3xe/beauty-salon-api.git
+cd "beauty-salon-api"
 npm install
 ```
 
@@ -437,39 +437,67 @@ npm start
 - **`PATCH /api/appointments/:id`** — изменить запись; `id` — положительный целый ID. Владелец может только отменить её; admin может менять статус, время и заметку. Body пользователя: `{"status":"CANCELLED"}`; body admin, пример: `{"status":"CONFIRMED","notes":"Подтверждено"}`. Ответ `200`: `{"success":true,"message":"Запись обновлена","data":{"id":4,"userId":4,"specialistId":1,"serviceId":1,"status":"CONFIRMED","notes":"Подтверждено"}}`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
 - **`DELETE /api/appointments/:id`** — удалить запись; `id` — положительный целый ID. Доступ: владелец или admin. Body отсутствует. Ответ `200`: `{"success":true,"message":"Запись удалена"}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 
-## Примеры тестирования (`curl`)
+## Ручная проверка API в Postman
 
-Запустить автоматические тесты в Node.js 18+ можно командой:
+Перед проверкой запустите PostgreSQL и API (`npm start`). Для тестовых учётных записей заполните учебную базу командой `npx prisma db seed`. **Seed-скрипт очищает существующие таблицы перед заполнением**; не запускайте его на базе с нужными данными.
 
-```bash
-npm test
-```
+Создайте Postman environment и задайте переменные:
 
-Тесты проверяют валидацию типов, запрет подмены владельца записи и роли при регистрации, некорректные фильтры/даты и JSON-ответ для некорректного тела запроса. Для проверки API с подключённой PostgreSQL используйте curl-примеры ниже.
+| Переменная | Начальное значение |
+|---|---|
+| `baseUrl` | `http://localhost:3000` |
+| `userToken` | оставить пустым |
+| `adminToken` | оставить пустым |
+| `serviceId` | оставить пустым |
+| `specialistId` | ID активного специалиста из ответа `GET /api/specialists` |
+| `appointmentId` | оставить пустым |
 
-```bash
-# 1. Запрос без токена (ожидается 401 Unauthorized)
-curl -i http://localhost:3000/api/appointments
+Для защищённого запроса откройте вкладку **Authorization**, выберите **Bearer Token** и укажите `{{userToken}}` или `{{adminToken}}`. Для запросов с телом выберите **Body → raw → JSON**.
 
-# 2. Вход под клиентом и получение JWT
-curl -s -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"alina@mail.com","password":"User123!"}'
+### Авторизация и права
 
-# 3. Вход под администратором и получение JWT
-curl -s -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@salon.com","password":"Admin123!"}'
+1. **Проверить регистрацию**: `POST {{baseUrl}}/api/auth/register`, Body:
+   ```json
+   {"email":"postman-test-unique@example.com","password":"User123!","name":"Postman Test"}
+   ```
+   Перед повторной регистрацией используйте новый уникальный email. Ожидается `201`; регистрация создаёт тестового пользователя в базе.
+2. **Проверить вход клиента**: `POST {{baseUrl}}/api/auth/login` с теми же `email` и `password`. Скопируйте `data.token` из ответа в environment-переменную `userToken`. Ожидается `200`.
+3. **Получить токен администратора**: `POST {{baseUrl}}/api/auth/login`, Body:
+   ```json
+   {"email":"admin@salon.com","password":"Admin123!"}
+   ```
+   Скопируйте `data.token` в `adminToken`. Ожидается `200`.
+4. **Проверить guest-доступ**: `GET {{baseUrl}}/api/appointments`, без Authorization. Ожидается `401`.
+5. **Проверить недостаточные права**: `POST {{baseUrl}}/api/services`, Bearer Token `{{userToken}}`, Body:
+   ```json
+   {"title":"Тестовая услуга","price":1000,"durationMinutes":30,"category":"Проверка"}
+   ```
+   Ожидается `403`. Повторите этот запрос с `{{adminToken}}` для проверки административного доступа: ожидается `201`. Сохраните `data.id` в `serviceId`.
 
-# 4. Создание услуги от имени администратора (ожидается 201 Created)
-curl -i -X POST http://localhost:3000/api/services \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <ADMIN_TOKEN>" \
-  -d '{"title":"Укладка локоны","price":8000,"durationMinutes":45,"category":"Парикмахерский зал"}'
+### CRUD услуги и записи
 
-# 5. Попытка создать услугу от имени клиента (ожидается 403 Forbidden)
-curl -i -X POST http://localhost:3000/api/services \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <USER_TOKEN>" \
-  -d '{"title":"Укладка локоны","price":8000,"durationMinutes":45,"category":"Парикмахерский зал"}'
-```
+Для услуги выполните запросы с Bearer Token `{{adminToken}}` на изменение и удаление, а для чтения можно использовать токен клиента или не указывать его:
+
+1. `GET {{baseUrl}}/api/services` — список, ожидается `200`.
+2. `GET {{baseUrl}}/api/services/{{serviceId}}` — получить услугу по ID, ожидается `200`.
+3. `PATCH {{baseUrl}}/api/services/{{serviceId}}`, Body `{"price":1200}` — изменить услугу, ожидается `200`.
+4. `DELETE {{baseUrl}}/api/services/{{serviceId}}` — удалить тестовую услугу без связанных записей, ожидается `200`.
+
+Для записи сначала получите ID существующей услуги из `GET {{baseUrl}}/api/services`. Затем проверьте `GET {{baseUrl}}/api/specialists`, запросите расписание активного специалиста: `GET {{baseUrl}}/api/specialists/{{specialistId}}/schedule?date=YYYY-MM-DD`, выберите свободное время в рабочих часах и используйте его в формате ISO 8601 с часовым поясом. Доступ к следующим запросам — Bearer Token `{{userToken}}`:
+
+1. `POST {{baseUrl}}/api/appointments`, Body:
+   ```json
+   {
+     "specialistId": 1,
+     "serviceId": 1,
+     "appointmentDate": "2026-12-01T15:00:00.000+05:00",
+     "notes": "Проверка CRUD"
+   }
+   ```
+   Замените ID и дату на значения из своей базы и расписания. Ожидается `201`; сохраните `data.id` в `appointmentId`.
+2. `GET {{baseUrl}}/api/appointments` — список записей клиента. В ответе созданной записи проверьте связанные данные клиента, специалиста и услуги (`include`/`select`); ожидается `200`.
+3. `GET {{baseUrl}}/api/appointments/{{appointmentId}}` — получить запись с связанными данными, ожидается `200`.
+4. `PATCH {{baseUrl}}/api/appointments/{{appointmentId}}`, Body `{"status":"CANCELLED"}` — владелец отменяет свою запись, ожидается `200`.
+5. `DELETE {{baseUrl}}/api/appointments/{{appointmentId}}` — владелец удаляет свою тестовую запись, ожидается `200`.
+
+Для каждого запроса проверяйте HTTP status и JSON-тело ответа во вкладках **Status** и **Body** Postman.
