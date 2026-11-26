@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  name         String
+  phone        String?
+  passwordHash String        @map("password_hash")
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  appointments Appointment[]
+
+  @@map("users")
+}
+
+model Specialist {
+  id             Int           @id @default(autoincrement())
+  fullName       String        @map("full_name")
+  specialization String
+  bio            String?
+  workStartHour  Int           @default(9) @map("work_start_hour")
+  workEndHour    Int           @default(19) @map("work_end_hour")
+  isActive       Boolean       @default(true) @map("is_active")
+  appointments   Appointment[]
+
+  @@map("specialists")
+}
+
+model Service {
+  id              Int           @id @default(autoincrement())
+  title           String
+  description     String?
+  price           Int
+  durationMinutes Int           @map("duration_minutes")
+  category        String
+  appointments    Appointment[]
+
+  @@map("services")
+}
+
+model Appointment {
+  id              Int               @id @default(autoincrement())
+  userId          Int               @map("user_id")
+  specialistId    Int               @map("specialist_id")
+  serviceId       Int               @map("service_id")
+  appointmentDate DateTime          @map("appointment_date")
+  endTime         DateTime          @map("end_time")
+  status          AppointmentStatus @default(PENDING)
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialist Specialist @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+  service    Service    @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@map("appointments")
+}

@@ -1,0 +1,28 @@
+import express from 'express';
+import authRoutes from './routes/authRoutes.js';
+import serviceRoutes from './routes/serviceRoutes.js';
+import specialistRoutes from './routes/specialistRoutes.js';
+import appointmentRoutes from './routes/appointmentRoutes.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { ApiError } from './utils/ApiError.js';
+
+const app = express();
+
+app.use(express.json());
+
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ success: true, message: 'Beauty Salon API is running' });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/services', serviceRoutes);
+app.use('/api/specialists', specialistRoutes);
+app.use('/api/appointments', appointmentRoutes);
+
+app.use((req, res, next) => {
+  next(ApiError.notFound(`Маршрут ${req.method} ${req.originalUrl} не найден`));
+});
+
+app.use(errorHandler);
+
+export default app;
