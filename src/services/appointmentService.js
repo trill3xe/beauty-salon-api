@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { collectUnknownFields, isIsoDateTime } from '../utils/validation.js';
 
 const ALLOWED_STATUSES = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
@@ -77,24 +78,42 @@ async function checkSlotConflict(specialistId, startDate, endDate, excludeAppoin
 export async function getAllAppointments(currentUser, query = {}) {
   const where = {};
 
+  const errors = {};
+  if (
+    query.userId !== undefined &&
+    (typeof query.userId !== 'string' || !/^[1-9]\d*$/.test(query.userId))
+  ) {
+    errors.userId = 'userId должен быть положительным целым числом';
+  }
+  if (
+    query.specialistId !== undefined &&
+    (typeof query.specialistId !== 'string' || !/^[1-9]\d*$/.test(query.specialistId))
+  ) {
+    errors.specialistId = 'specialistId должен быть положительным целым числом';
+  }
+  if (
+    query.status !== undefined &&
+    (typeof query.status !== 'string' ||
+      !ALLOWED_STATUSES.includes(query.status.toUpperCase()))
+  ) {
+    errors.status = `status должен быть одним из: ${ALLOWED_STATUSES.join(', ')}`;
+  }
+  if (Object.keys(errors).length > 0) {
+    throw ApiError.badRequest('Некорректные параметры фильтрации записей', errors);
+  }
+
   if (currentUser.role !== 'ADMIN') {
     where.userId = currentUser.id;
   } else if (query.userId !== undefined) {
-    const uid = Number(query.userId);
-    if (Number.isInteger(uid) && uid > 0) {
-      where.userId = uid;
-    }
+    where.userId = Number(query.userId);
   }
 
-  if (query.status && ALLOWED_STATUSES.includes(String(query.status).toUpperCase())) {
-    where.status = String(query.status).toUpperCase();
+  if (query.status !== undefined) {
+    where.status = query.status.toUpperCase();
   }
 
   if (query.specialistId !== undefined) {
-    const sid = Number(query.specialistId);
-    if (Number.isInteger(sid) && sid > 0) {
-      where.specialistId = sid;
-    }
+    where.specialistId = Number(query.specialistId);
   }
 
   return prisma.appointment.findMany({
@@ -124,21 +143,31 @@ export async function getAppointmentById(rawId, currentUser) {
 }
 
 export async function createAppointment(payload, currentUser) {
-  const specialistId = Number(payload.specialistId);
-  const serviceId = Number(payload.serviceId);
-  const startDate = new Date(payload.appointmentDate);
+  const specialistId = payload.specialistId;
+  const serviceId = payload.serviceId;
+  const startDate = new Date(
+    typeof payload.appointmentDate === 'string' ? payload.appointmentDate : ''
+  );
   const notes =
     typeof payload.notes === 'string' && payload.notes.trim() ? payload.notes.trim() : null;
 
   const errors = {};
-  if (!Number.isInteger(specialistId) || specialistId <= 0) {
+  collectUnknownFields(
+    payload,
+    ['specialistId', 'serviceId', 'appointmentDate', 'notes'],
+    errors
+  );
+  if (typeof specialistId !== 'number' || !Number.isInteger(specialistId) || specialistId <= 0) {
     errors.specialistId = 'Укажите корректный specialistId';
   }
-  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+  if (typeof serviceId !== 'number' || !Number.isInteger(serviceId) || serviceId <= 0) {
     errors.serviceId = 'Укажите корректный serviceId';
   }
-  if (!payload.appointmentDate || Number.isNaN(startDate.getTime())) {
+  if (!isIsoDateTime(payload.appointmentDate)) {
     errors.appointmentDate = 'Укажите корректную дату и время записи (ISO-строка)';
+  }
+  if (payload.notes !== undefined && payload.notes !== null && typeof payload.notes !== 'string') {
+    errors.notes = 'Заметка должна быть строкой';
   }
 
   if (Object.keys(errors).length > 0) {
@@ -199,6 +228,7 @@ export async function updateAppointment(rawId, payload, currentUser) {
 
   if (!isAdmin) {
     const attemptedOtherFields =
+      Object.keys(payload).some((field) => field !== 'status') ||
       payload.appointmentDate !== undefined ||
       payload.specialistId !== undefined ||
       payload.serviceId !== undefined ||
@@ -217,9 +247,16 @@ export async function updateAppointment(rawId, payload, currentUser) {
     });
   }
 
+  const errors = {};
+  collectUnknownFields(payload, ['status', 'appointmentDate', 'notes'], errors);
+  if (Object.keys(errors).length > 0) {
+    throw ApiError.badRequest('Некорректные поля обновления записи', errors);
+  }
+
   const data = {};
   if (payload.status !== undefined) {
-    const nextStatus = String(payload.status).toUpperCase();
+    const nextStatus =
+      typeof payload.status === 'string' ? payload.status.toUpperCase() : '';
     if (!ALLOWED_STATUSES.includes(nextStatus)) {
       throw ApiError.badRequest('Недопустимый статус записи');
     }
@@ -227,15 +264,18 @@ export async function updateAppointment(rawId, payload, currentUser) {
   }
 
   if (payload.notes !== undefined) {
+    if (payload.notes !== null && typeof payload.notes !== 'string') {
+      throw ApiError.badRequest('Заметка должна быть строкой');
+    }
     data.notes =
       typeof payload.notes === 'string' && payload.notes.trim() ? payload.notes.trim() : null;
   }
 
   if (payload.appointmentDate !== undefined) {
-    const nextStart = new Date(payload.appointmentDate);
-    if (Number.isNaN(nextStart.getTime())) {
+    if (!isIsoDateTime(payload.appointmentDate)) {
       throw ApiError.badRequest('Некорректный формат appointmentDate');
     }
+    const nextStart = new Date(payload.appointmentDate);
     const nextEnd = new Date(nextStart.getTime() + existing.service.durationMinutes * 60000);
     validateWithinWorkingHours(nextStart, nextEnd, existing.specialist);
     await checkSlotConflict(existing.specialistId, nextStart, nextEnd, existing.id);

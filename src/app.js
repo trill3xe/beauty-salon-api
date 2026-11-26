@@ -9,6 +9,15 @@ import { ApiError } from './utils/ApiError.js';
 const app = express();
 
 app.use(express.json());
+app.use((req, res, next) => {
+  if (
+    req.body !== undefined &&
+    (req.body === null || typeof req.body !== 'object' || Array.isArray(req.body))
+  ) {
+    return next(ApiError.badRequest('Тело запроса должно быть JSON-объектом'));
+  }
+  next();
+});
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({ success: true, message: 'Beauty Salon API is running' });

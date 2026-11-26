@@ -2,6 +2,7 @@ import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { collectUnknownFields } from '../utils/validation.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,12 +14,14 @@ function signToken(user) {
   );
 }
 
-export async function registerUser({ email, password, name, phone }) {
+export async function registerUser(payload = {}) {
+  const { email, password, name, phone } = payload;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const trimmedName = typeof name === 'string' ? name.trim() : '';
   const trimmedPhone = typeof phone === 'string' && phone.trim() ? phone.trim() : null;
 
   const errors = {};
+  collectUnknownFields(payload, ['email', 'password', 'name', 'phone'], errors);
   if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
     errors.email = 'Укажите корректный email';
   }
@@ -27,6 +30,9 @@ export async function registerUser({ email, password, name, phone }) {
   }
   if (!trimmedName || trimmedName.length < 2) {
     errors.name = 'Имя должно содержать минимум 2 символа';
+  }
+  if (phone !== undefined && phone !== null && typeof phone !== 'string') {
+    errors.phone = 'Телефон должен быть строкой';
   }
 
   if (Object.keys(errors).length > 0) {
@@ -66,11 +72,17 @@ export async function registerUser({ email, password, name, phone }) {
   return { user, token };
 }
 
-export async function loginUser({ email, password }) {
+export async function loginUser(payload = {}) {
+  const { email, password } = payload;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const errors = {};
+  collectUnknownFields(payload, ['email', 'password'], errors);
 
   if (!normalizedEmail || typeof password !== 'string' || !password) {
-    throw ApiError.badRequest('Необходимо указать email и пароль');
+    errors.credentials = 'Необходимо указать email и пароль';
+  }
+  if (Object.keys(errors).length > 0) {
+    throw ApiError.badRequest('Ошибка валидации данных входа', errors);
   }
 
   const user = await prisma.user.findUnique({

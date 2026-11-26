@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { collectUnknownFields } from '../utils/validation.js';
 
 function parsePositiveId(rawId) {
   const id = Number(rawId);
@@ -62,19 +63,22 @@ export async function getSpecialistById(rawId) {
 
 export async function getSpecialistSchedule(rawId, dateString) {
   const id = parsePositiveId(rawId);
-  const specialist = await prisma.specialist.findUnique({ where: { id } });
-  if (!specialist) {
-    throw ApiError.notFound('Специалист не найден');
-  }
-
   if (!dateString || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
     throw ApiError.badRequest('Укажите дату в параметре ?date=YYYY-MM-DD');
   }
 
   const dayStart = new Date(`${dateString}T00:00:00.000Z`);
   const dayEnd = new Date(`${dateString}T23:59:59.999Z`);
-  if (Number.isNaN(dayStart.getTime())) {
+  if (
+    Number.isNaN(dayStart.getTime()) ||
+    dayStart.toISOString().slice(0, 10) !== dateString
+  ) {
     throw ApiError.badRequest('Некорректная дата');
+  }
+
+  const specialist = await prisma.specialist.findUnique({ where: { id } });
+  if (!specialist) {
+    throw ApiError.notFound('Специалист не найден');
   }
 
   const busySlots = await prisma.appointment.findMany({
@@ -111,15 +115,22 @@ export async function createSpecialist(payload) {
     typeof payload.specialization === 'string' ? payload.specialization.trim() : '';
   const bio =
     typeof payload.bio === 'string' && payload.bio.trim() ? payload.bio.trim() : null;
-  const workStartHour =
-    payload.workStartHour !== undefined ? Number(payload.workStartHour) : 9;
-  const workEndHour =
-    payload.workEndHour !== undefined ? Number(payload.workEndHour) : 19;
-  const isActive = payload.isActive !== undefined ? Boolean(payload.isActive) : true;
+  const workStartHour = payload.workStartHour !== undefined ? payload.workStartHour : 9;
+  const workEndHour = payload.workEndHour !== undefined ? payload.workEndHour : 19;
+  const isActive = payload.isActive !== undefined ? payload.isActive : true;
 
   const errors = {};
+  collectUnknownFields(
+    payload,
+    ['fullName', 'specialization', 'bio', 'workStartHour', 'workEndHour', 'isActive'],
+    errors
+  );
   if (fullName.length < 2) errors.fullName = 'Укажите ФИО специалиста';
   if (specialization.length < 2) errors.specialization = 'Укажите специализацию';
+  if (payload.bio !== undefined && payload.bio !== null && typeof payload.bio !== 'string') {
+    errors.bio = 'Описание должно быть строкой';
+  }
+  if (typeof isActive !== 'boolean') errors.isActive = 'Поле isActive должно быть boolean';
 
   const hoursError = validateHours(workStartHour, workEndHour);
   if (hoursError) errors.workingHours = hoursError;
@@ -149,6 +160,11 @@ export async function updateSpecialist(rawId, payload) {
 
   const data = {};
   const errors = {};
+  collectUnknownFields(
+    payload,
+    ['fullName', 'specialization', 'bio', 'workStartHour', 'workEndHour', 'isActive'],
+    errors
+  );
 
   if (payload.fullName !== undefined) {
     if (typeof payload.fullName !== 'string' || payload.fullName.trim().length < 2) {
@@ -170,18 +186,26 @@ export async function updateSpecialist(rawId, payload) {
   }
 
   if (payload.bio !== undefined) {
-    data.bio =
-      typeof payload.bio === 'string' && payload.bio.trim() ? payload.bio.trim() : null;
+    if (payload.bio !== null && typeof payload.bio !== 'string') {
+      errors.bio = 'Описание должно быть строкой';
+    } else {
+      data.bio =
+        typeof payload.bio === 'string' && payload.bio.trim() ? payload.bio.trim() : null;
+    }
   }
 
   if (payload.isActive !== undefined) {
-    data.isActive = Boolean(payload.isActive);
+    if (typeof payload.isActive !== 'boolean') {
+      errors.isActive = 'Поле isActive должно быть boolean';
+    } else {
+      data.isActive = payload.isActive;
+    }
   }
 
   const nextStart =
-    payload.workStartHour !== undefined ? Number(payload.workStartHour) : existing.workStartHour;
+    payload.workStartHour !== undefined ? payload.workStartHour : existing.workStartHour;
   const nextEnd =
-    payload.workEndHour !== undefined ? Number(payload.workEndHour) : existing.workEndHour;
+    payload.workEndHour !== undefined ? payload.workEndHour : existing.workEndHour;
 
   if (payload.workStartHour !== undefined || payload.workEndHour !== undefined) {
     const hoursError = validateHours(nextStart, nextEnd);

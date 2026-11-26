@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { collectUnknownFields } from '../utils/validation.js';
 
 function parsePositiveId(rawId) {
   const id = Number(rawId);
@@ -11,6 +12,9 @@ function parsePositiveId(rawId) {
 
 export async function getAllServices(category) {
   const where = {};
+  if (category !== undefined && typeof category !== 'string') {
+    throw ApiError.badRequest('Параметр category должен быть строкой');
+  }
   if (typeof category === 'string' && category.trim()) {
     where.category = category.trim();
   }
@@ -41,16 +45,32 @@ export async function createService(payload) {
     typeof payload.description === 'string' && payload.description.trim()
       ? payload.description.trim()
       : null;
-  const price = Number(payload.price);
-  const durationMinutes = Number(payload.durationMinutes);
+  const price = payload.price;
+  const durationMinutes = payload.durationMinutes;
 
   const errors = {};
+  collectUnknownFields(
+    payload,
+    ['title', 'category', 'description', 'price', 'durationMinutes'],
+    errors
+  );
   if (title.length < 2) errors.title = 'Укажите название услуги (минимум 2 символа)';
   if (category.length < 2) errors.category = 'Укажите категорию услуги';
-  if (!Number.isInteger(price) || price <= 0) {
+  if (
+    payload.description !== undefined &&
+    payload.description !== null &&
+    typeof payload.description !== 'string'
+  ) {
+    errors.description = 'Описание должно быть строкой';
+  }
+  if (typeof price !== 'number' || !Number.isInteger(price) || price <= 0) {
     errors.price = 'Цена должна быть положительным целым числом';
   }
-  if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) {
+  if (
+    typeof durationMinutes !== 'number' ||
+    !Number.isInteger(durationMinutes) ||
+    durationMinutes <= 0
+  ) {
     errors.durationMinutes = 'Длительность должна быть положительным числом минут';
   }
 
@@ -72,6 +92,11 @@ export async function updateService(rawId, payload) {
 
   const data = {};
   const errors = {};
+  collectUnknownFields(
+    payload,
+    ['title', 'category', 'description', 'price', 'durationMinutes'],
+    errors
+  );
 
   if (payload.title !== undefined) {
     if (typeof payload.title !== 'string' || payload.title.trim().length < 2) {
@@ -90,15 +115,19 @@ export async function updateService(rawId, payload) {
   }
 
   if (payload.description !== undefined) {
-    data.description =
-      typeof payload.description === 'string' && payload.description.trim()
-        ? payload.description.trim()
-        : null;
+    if (payload.description !== null && typeof payload.description !== 'string') {
+      errors.description = 'Описание должно быть строкой';
+    } else {
+      data.description =
+        typeof payload.description === 'string' && payload.description.trim()
+          ? payload.description.trim()
+          : null;
+    }
   }
 
   if (payload.price !== undefined) {
-    const price = Number(payload.price);
-    if (!Number.isInteger(price) || price <= 0) {
+    const price = payload.price;
+    if (typeof price !== 'number' || !Number.isInteger(price) || price <= 0) {
       errors.price = 'Цена должна быть положительным целым числом';
     } else {
       data.price = price;
@@ -106,8 +135,8 @@ export async function updateService(rawId, payload) {
   }
 
   if (payload.durationMinutes !== undefined) {
-    const duration = Number(payload.durationMinutes);
-    if (!Number.isInteger(duration) || duration <= 0) {
+    const duration = payload.durationMinutes;
+    if (typeof duration !== 'number' || !Number.isInteger(duration) || duration <= 0) {
       errors.durationMinutes = 'Длительность должна быть положительным числом минут';
     } else {
       data.durationMinutes = duration;
