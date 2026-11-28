@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3f1ec" />
+  <meta name="description" content="Sonder Studio — независимый салон красоты. Услуги, специалисты и запись онлайн." />
+  <title>Sonder Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./app.js"></script>
+</head>
+
+<body>
+  <div class="announcement"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="Sonder Studio — главная">
+      <span class="brand-mark">S.</span>
+      <span class="brand-name">SONDER<br /><small>BEAUTY STUDIO</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Главная навигация">
+      <a href="#services">Услуги</a>
+      <a href="#artists">Специалисты</a>
+      <a href="#booking">Запись</a>
+      <a href="#my-appointments" id="appointments-nav" hidden>Мои записи</a>
+      <a href="#admin-panel" id="admin-nav" hidden>Админ</a>
+    </nav>
+    <div class="header-actions">
+      <button class="text-button account-button" id="account-button" type="button">Войти ↗</button>
+      <button class="icon-button menu-button" id="menu-button" type="button" aria-label="Открыть меню">☰</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">BEAUTY<br />STUDIO<br /></h1>
+      </div>
+      <div class="hero-art" role="img" aria-label="Абстрактный редакционный портрет в чёрно-белой гамме">
+        <div class="art-frame">
+          <div class="art-sun"></div>
+          <div class="art-shadow"></div>
+          <div class="art-figure">
+            <div class="figure-hair"></div>
+            <div class="figure-head">
+              <span class="figure-eye"></span>
+              <span class="figure-nose"></span>
+              <span class="figure-mouth"></span>
+            </div>
+            <div class="figure-neck"></div>
+            <div class="figure-body"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-ticker" aria-hidden="true">
+        <div class="hero-ticker-track">
+          <div class="hero-ticker-group">
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+          </div>
+          <div class="hero-ticker-group">
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="intro section-wrap">
+      <div class="intro-content">
+        <div class="intro-heading">
+          <p class="eyebrow">01 / СТУДИЯ</p>
+          <h2>Не просто салон.<br /><span>Своя атмосфера.</span></h2>
+        </div>
+        <div class="intro-note">
+          <p>Мы ценим продуманные детали, сильную работу мастеров и атмосферу, в которой легко расслабиться.</p>
+          <a class="underlined-link" href="#artists">ПОЗНАКОМИТЬСЯ С КОМАНДОЙ <span>↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="services-section section-wrap" id="services">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">02 / УСЛУГИ</p>
+          <h2>The service<br /><em>menu.</em></h2>
+        </div>
+        <p class="section-aside">Точный подход.<br />Внимание к деталям.</p>
+      </div>
+      <div class="service-grid" id="service-grid" aria-live="polite">
+        <div class="loading-card">Загружаем меню <span class="loading-dots">•••</span></div>
+      </div>
+    </section>
+
+    <section class="artists-section" id="artists">
+      <div class="artists-inner section-wrap">
+        <div class="section-heading light-heading">
+          <div>
+            <p class="eyebrow">03 / КОМАНДА</p>
+            <h2>Meet the<br /><em>artists.</em></h2>
+          </div>
+        </div>
+        <div class="artist-grid" id="artist-grid" aria-live="polite">
+          <div class="loading-card">Ищем наших людей <span class="loading-dots">•••</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="booking-section section-wrap" id="booking">
+      <div class="booking-intro">
+        <p class="eyebrow">04 / ЗАПИСЬ</p>
+        <h2>Choose a<br /><em>time.</em></h2>
+        <p>Выберите услугу, специалиста и свободное время. Онлайн-запись займёт всего пару минут.</p>
+        <div class="booking-aside">ОНЛАЙН-ЗАПИСЬ.</div>
+      </div>
+      <div class="booking-form-wrap">
+        <form id="booking-form" class="booking-form">
+          <label class="field-label" for="booking-service">01 — УСЛУГА</label>
+          <select id="booking-service" name="serviceId" aria-label="Услуга">
+            <option value="">Выберите услугу</option>
+          </select>
+
+          <label class="field-label" for="booking-specialist">02 — СПЕЦИАЛИСТ</label>
+          <select id="booking-specialist" name="specialistId" aria-label="Специалист">
+            <option value="">Выберите специалиста</option>
+          </select>
+
+          <label class="field-label" for="booking-date">03 — ДАТА</label>
+          <input id="booking-date" name="date" type="date" required />
+          <div class="time-slots" id="time-slots" aria-live="polite">Выберите услугу, специалиста и дату.</div>
+
+          <label class="field-label" for="booking-notes">04 — ПОЖЕЛАНИЯ <span>(НЕОБЯЗАТЕЛЬНО)</span></label>
+          <textarea id="booking-notes" name="notes" rows="2"
+            placeholder="Пожелания, настроение, важные детали"></textarea>
+
+          <button class="button button-dark booking-submit" type="submit">ЗАБРОНИРОВАТЬ ВРЕМЯ <span>↗</span></button>
+          <p class="form-footnote">Отправляя заявку, вы подтверждаете выбранные услугу и время записи.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="account-section" id="my-appointments" hidden>
+      <div class="section-wrap account-inner">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="appointments-eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+            <h2 id="appointments-title">Мои<br /><em>записи.</em></h2>
+          </div>
+        </div>
+        <div id="appointments-list" class="appointments-list"></div>
+      </div>
+    </section>
+
+    <section class="admin-section" id="admin-panel" hidden>
+      <div class="section-wrap admin-inner">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">АДМИН-ПАНЕЛЬ</p>
+            <h2>Control<br /><em>room.</em></h2>
+          </div>
+        </div>
+        <div class="admin-grid">
+          <form id="admin-service-form" class="admin-card">
+            <p class="eyebrow">01 / НОВАЯ УСЛУГА</p>
+            <h3>Новая услуга</h3>
+            <label>Название<input name="title" required minlength="2" /></label>
+            <label>Описание<input name="description" /></label>
+            <div class="admin-inline">
+              <label>Цена<input name="price" type="number" min="1" required /></label>
+              <label>Минуты<input name="durationMinutes" type="number" min="1" required /></label>
+            </div>
+            <label>Категория<input name="category" required /></label>
+            <button class="button button-dark" type="submit">ДОБАВИТЬ ↗</button>
+          </form>
+          <form id="admin-specialist-form" class="admin-card">
+            <p class="eyebrow">02 / НОВЫЙ СПЕЦИАЛИСТ</p>
+            <h3>Новый специалист</h3>
+            <label>Имя<input name="fullName" required minlength="2" /></label>
+            <label>Специализация<input name="specialization" required minlength="2" /></label>
+            <label>Ссылка на фото<input name="imageUrl" type="url" placeholder="https://..." /></label>
+            <label>Коротко о мастере<input name="bio" /></label>
+            <div class="admin-inline">
+              <label>С<input name="workStartHour" type="number" min="0" max="23" value="9" required /></label>
+              <label>До<input name="workEndHour" type="number" min="1" max="24" value="19" required /></label>
+            </div>
+            <button class="button button-dark" type="submit">ДОБАВИТЬ ↗</button>
+          </form>
+        </div>
+        <div class="admin-data-grid">
+          <div>
+            <h3>Услуги <span class="count-label" id="admin-service-count"></span></h3>
+            <div id="admin-services" class="admin-list"></div>
+          </div>
+          <div>
+            <h3>Специалисты <span class="count-label" id="admin-specialist-count"></span></h3>
+            <div id="admin-specialists" class="admin-list"></div>
+          </div>
+          <div>
+            <h3>Записи <span class="count-label" id="admin-appointment-count"></span></h3>
+            <div id="admin-appointments" class="admin-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-banner">
+      <p class="eyebrow">SONDER BEAUTY STUDIO</p>
+      <h2>Стиль<br /><em>в деталях.</em></h2>
+      <a class="button button-light" href="#booking">ВЫБРАТЬ ВРЕМЯ <span>↗</span></a>
+      <div class="closing-index">SONDER STUDIO<br />ALMATY · 2026</div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="#">
+      <span class="brand-mark">S.</span>
+      <span class="brand-name">SONDER<br /><small>BEAUTY STUDIO</small></span>
+    </a>
+    <span class="footer-copy">© SONDER STUDIO 2026</span>
+    <a href="#top" class="back-top">НАВЕРХ ↑</a>
+  </footer>
+
+  <dialog class="auth-dialog" id="auth-dialog">
+    <div class="dialog-top">
+      <span class="eyebrow" id="auth-eyebrow">ЛИЧНЫЙ КАБИНЕТ</span>
+      <button class="icon-button dialog-close" id="auth-close" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <h2 id="auth-title">Вход в<br /><em>аккаунт.</em></h2>
+    <form id="auth-form">
+      <div id="register-name-wrap" hidden>
+        <label for="auth-name">КАК К ВАМ ОБРАЩАТЬСЯ?</label>
+        <input id="auth-name" name="name" autocomplete="name" />
+      </div>
+      <label for="auth-email">EMAIL</label>
+      <input id="auth-email" name="email" type="email" autocomplete="email" required />
+      <label for="auth-password">ПАРОЛЬ</label>
+      <input id="auth-password" name="password" type="password" autocomplete="current-password" required
+        minlength="6" />
+      <button class="button button-dark" type="submit" id="auth-submit">ВОЙТИ ↗</button>
+    </form>
+    <button class="auth-switch" id="auth-switch" type="button">Нет аккаунта? <span>Зарегистрироваться</span></button>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+
+</html>

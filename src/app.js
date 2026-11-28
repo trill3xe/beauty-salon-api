@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/authRoutes.js';
 import serviceRoutes from './routes/serviceRoutes.js';
 import specialistRoutes from './routes/specialistRoutes.js';
@@ -7,7 +9,9 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { ApiError } from './utils/ApiError.js';
 
 const app = express();
+const publicDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
 
+app.use(express.static(publicDirectory));
 app.use(express.json());
 app.use((req, res, next) => {
   if (

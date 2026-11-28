@@ -1,6 +1,6 @@
-# REST API для системы управления салоном красоты
+# Sonder Studio — веб-приложение и REST API салона красоты
 
-Серверное приложение (REST API) для автоматизации работы салона красоты: управление каталогом услуг, графиком специалистов и онлайн-записями клиентов с разграничением прав доступа (`guest`, `USER`, `ADMIN`). Здесь `guest` означает неавторизованного пользователя: в базе данных и JWT-роли используются только `USER` и `ADMIN`.
+Веб-приложение и REST API для управления услугами, расписанием специалистов и онлайн-записями клиентов салона красоты. Интерфейс работает с тем же API и поддерживает гостевой просмотр, запись клиентов и инструменты администратора с разграничением ролей (`guest`, `USER`, `ADMIN`). Здесь `guest` означает неавторизованного пользователя: в базе данных и JWT-роли используются только `USER` и `ADMIN`.
 
 ## Стек технологий
 
@@ -9,6 +9,7 @@
 - **ORM:** Prisma ORM
 - **База данных:** PostgreSQL (администрирование через pgAdmin 4)
 - **Аутентификация и безопасность:** JWT (`jsonwebtoken`), хеширование паролей (`argon2`)
+- **Frontend:** HTML, CSS и JavaScript ES Modules; Express раздаёт клиентские файлы из `public/`
 
 ---
 
@@ -35,6 +36,7 @@ erDiagram
         string full_name
         string specialization
         string bio
+        string image_url "nullable"
         int work_start_hour
         int work_end_hour
         boolean is_active
@@ -79,9 +81,13 @@ beauty-salon-api/
 │   ├── middleware/        # Проверка JWT, ролей и централизованный errorHandler
 │   ├── routes/            # *Routes.js: маршруты Express (/api/auth, /api/services, ...)
 │   ├── services/          # *Service.js: бизнес-логика и запросы в БД через Prisma
-│   ├── utils/             # Класс ApiError
+│   ├── utils/             # ApiError и валидация входных данных
 │   ├── app.js             # Конфигурация Express-приложения
 │   └── server.js          # Точка входа и запуск HTTP-сервера
+├── public/
+│   ├── index.html         # Страница веб-приложения
+│   ├── styles.css         # Адаптивный чёрно-белый editorial-дизайн
+│   └── app.js             # Интерфейс, аутентификация и запросы к REST API
 ├── .env.example           # Шаблон переменных окружения
 ├── .gitignore             # Исключения Git (node_modules, .env)
 └── package.json
@@ -132,7 +138,13 @@ npm run dev
 # Обычный запуск
 npm start
 ```
-Сервер будет доступен по адресу `http://localhost:3000`.
+Веб-приложение и REST API будут доступны по адресу `http://localhost:3000`; API использует префикс `/api`.
+
+Запускайте команды из корневой папки проекта `beauty-salon-api`, а затем открывайте `http://localhost:3000`. Не запускайте `public/index.html` через Live Server для полноценной работы: он раздаёт только статические файлы, тогда как каталог и запись загружаются через Express API.
+
+### Веб-интерфейс
+
+Откройте `http://localhost:3000` после запуска сервера. Гостю доступны каталог услуг, список специалистов и расписание свободных слотов. Для создания записи нужно войти или зарегистрироваться. Клиент может просматривать и отменять собственные записи. Для учётной записи с ролью `ADMIN` доступна административная панель: добавление и удаление услуг, добавление специалистов и индивидуальных ссылок на их фото, включение/отключение специалистов, просмотр записей и изменение их статусов. Панель вызывает существующие `/api/...` маршруты и не обходит серверную проверку ролей.
 
 ---
 
@@ -313,6 +325,17 @@ npm start
 #### `POST /api/specialists`, `PATCH /api/specialists/:id`, `DELETE /api/specialists/:id`
 - **Назначение:** добавление, изменение и удаление специалиста.
 - **Доступ:** `ADMIN`
+- **Поля:** `imageUrl` — необязательная ссылка на фото по HTTP/HTTPS; передайте `null` или пустую строку в `PATCH`, чтобы удалить ссылку.
+- **Request Body (POST):**
+```json
+{
+  "fullName": "Айдана Бекова",
+  "specialization": "Стилист",
+  "imageUrl": "https://example.com/images/aidana.jpg",
+  "workStartHour": 9,
+  "workEndHour": 19
+}
+```
 - **Коды:** `201 Created`, `200 OK`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
 
 ---
@@ -425,8 +448,8 @@ npm start
 - **`GET /api/specialists`** — список специалистов. Доступ: guest/user/admin. Body отсутствует. Ответ `200`: `{"success":true,"data":[{"id":1,"fullName":"Елена Морозова","specialization":"Стилист","workStartHour":9,"workEndHour":19,"isActive":true}]}`. Ошибка: `500`.
 - **`GET /api/specialists/:id`** — карточка специалиста с активными записями и услугами; `id` — положительный целый ID. Доступ: guest/user/admin. Body отсутствует. Ответ `200`: `{"success":true,"data":{"id":1,"fullName":"Елена Морозова","specialization":"Стилист","appointments":[{"id":1,"appointmentDate":"2026-11-27T05:00:00.000Z","endTime":"2026-11-27T06:00:00.000Z","status":"CONFIRMED","service":{"id":1,"title":"Стрижка","durationMinutes":60}}]}}`. Ошибки: `400`, `404`, `500`.
 - **`GET /api/specialists/:id/schedule?date=YYYY-MM-DD`** — рабочие часы и занятые слоты на дату; обязательные параметры: `id`, `date`. Доступ: guest/user/admin. Body отсутствует. Ответ `200`: `{"success":true,"data":{"specialistId":1,"fullName":"Елена Морозова","specialization":"Стилист","workStartHour":9,"workEndHour":19,"isActive":true,"date":"2026-11-27","busySlots":[]}}`. Ошибки: `400`, `404`, `500`.
-- **`POST /api/specialists`** — создать специалиста. Доступ: admin. Body: `{"fullName":"Айдана Бекова","specialization":"Стилист","bio":"Опыт работы 5 лет","workStartHour":9,"workEndHour":19,"isActive":true}`. Ответ `201`: `{"success":true,"message":"Специалист добавлен","data":{"id":2,"fullName":"Айдана Бекова","specialization":"Стилист","bio":"Опыт работы 5 лет","workStartHour":9,"workEndHour":19,"isActive":true}}`. Ошибки: `400`, `401`, `403`, `500`.
-- **`PATCH /api/specialists/:id`** — изменить переданные поля специалиста; `id` — положительный целый ID. Доступ: admin. Body, пример: `{"isActive":false}`. Ответ `200`: `{"success":true,"message":"Данные специалиста обновлены","data":{"id":2,"fullName":"Айдана Бекова","specialization":"Стилист","isActive":false}}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
+- **`POST /api/specialists`** — создать специалиста. Доступ: admin. Body: `{"fullName":"Айдана Бекова","specialization":"Стилист","bio":"Опыт работы 5 лет","imageUrl":"https://example.com/images/aidana.jpg","workStartHour":9,"workEndHour":19,"isActive":true}`. `imageUrl` необязателен и принимает только ссылки HTTP/HTTPS. Ошибки: `400`, `401`, `403`, `500`.
+- **`PATCH /api/specialists/:id`** — изменить переданные поля специалиста, в том числе `imageUrl`; `id` — положительный целый ID. Доступ: admin. Body, пример: `{"imageUrl":"https://example.com/images/aidana.jpg"}`; для удаления передайте `{"imageUrl":null}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 - **`DELETE /api/specialists/:id`** — удалить специалиста и связанные записи (каскадное удаление); `id` — положительный целый ID. Доступ: admin. Body отсутствует. Ответ `200`: `{"success":true,"message":"Специалист удалён"}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 
 ### Записи

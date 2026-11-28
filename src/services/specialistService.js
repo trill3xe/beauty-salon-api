@@ -25,6 +25,39 @@ function validateHours(startHour, endHour) {
   return null;
 }
 
+function normalizeOptionalImageUrl(value, errors) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') {
+    errors.imageUrl = 'Ссылка на фото должна быть строкой';
+    return null;
+  }
+
+  const imageUrl = value.trim();
+  if (!imageUrl) return null;
+  if (imageUrl.length > 2048) {
+    errors.imageUrl = 'Ссылка на фото не должна превышать 2048 символов';
+    return null;
+  }
+
+  try {
+    const parsedUrl = new URL(imageUrl);
+    if (
+      !['http:', 'https:'].includes(parsedUrl.protocol) ||
+      !parsedUrl.hostname ||
+      parsedUrl.username ||
+      parsedUrl.password
+    ) {
+      errors.imageUrl = 'Укажите ссылку на фото с протоколом http или https';
+      return null;
+    }
+  } catch {
+    errors.imageUrl = 'Укажите корректную ссылку на фото';
+    return null;
+  }
+
+  return imageUrl;
+}
+
 export async function getAllSpecialists() {
   return prisma.specialist.findMany({
     orderBy: { id: 'asc' },
@@ -120,9 +153,10 @@ export async function createSpecialist(payload) {
   const isActive = payload.isActive !== undefined ? payload.isActive : true;
 
   const errors = {};
+  const imageUrl = normalizeOptionalImageUrl(payload.imageUrl, errors);
   collectUnknownFields(
     payload,
-    ['fullName', 'specialization', 'bio', 'workStartHour', 'workEndHour', 'isActive'],
+    ['fullName', 'specialization', 'bio', 'imageUrl', 'workStartHour', 'workEndHour', 'isActive'],
     errors
   );
   if (fullName.length < 2) errors.fullName = 'Укажите ФИО специалиста';
@@ -144,6 +178,7 @@ export async function createSpecialist(payload) {
       fullName,
       specialization,
       bio,
+      imageUrl,
       workStartHour,
       workEndHour,
       isActive,
@@ -162,9 +197,13 @@ export async function updateSpecialist(rawId, payload) {
   const errors = {};
   collectUnknownFields(
     payload,
-    ['fullName', 'specialization', 'bio', 'workStartHour', 'workEndHour', 'isActive'],
+    ['fullName', 'specialization', 'bio', 'imageUrl', 'workStartHour', 'workEndHour', 'isActive'],
     errors
   );
+
+  if (payload.imageUrl !== undefined) {
+    data.imageUrl = normalizeOptionalImageUrl(payload.imageUrl, errors);
+  }
 
   if (payload.fullName !== undefined) {
     if (typeof payload.fullName !== 'string' || payload.fullName.trim().length < 2) {
