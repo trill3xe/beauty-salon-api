@@ -5,6 +5,9 @@ const state = {
   user: JSON.parse(localStorage.getItem('sonder-user') || 'null'),
   authMode: 'login',
   selectedTime: '',
+  slotRequestId: 0,
+  specialistRequestId: 0,
+  serviceRequestId: 0,
   toastTimer: null,
 };
 
@@ -14,7 +17,11 @@ const artistGrid = $('#artist-grid');
 const serviceSelect = $('#booking-service');
 const specialistSelect = $('#booking-specialist');
 const dateInput = $('#booking-date');
+const dateOptionsElement = $('#booking-dates');
+const timeHeadingElement = $('#booking-time-heading');
 const slotsElement = $('#time-slots');
+const selectedTimeElement = $('#selected-time');
+const bookingSubmitButton = $('.booking-submit');
 const authDialog = $('#auth-dialog');
 
 function escapeHtml(value = '') {
@@ -61,6 +68,68 @@ function getLocalIsoDateTime(date, time) {
   const offsetMinutes = String(Math.abs(offset) % 60).padStart(2, '0');
   const localPart = `${date}T${time}:00`;
   return `${localPart}${sign}${offsetHours}:${offsetMinutes}`;
+}
+
+function getLocalDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function updateBookingSubmit() {
+  bookingSubmitButton.disabled = !(
+    serviceSelect.value &&
+    specialistSelect.value &&
+    dateInput.value &&
+    state.selectedTime
+  );
+}
+
+function selectBookingDate(dateKey, shouldLoadSlots = true) {
+  const selectedButton = [...dateOptionsElement.querySelectorAll('.date-chip')]
+    .find((button) => button.dataset.date === dateKey);
+  if (!selectedButton) return;
+
+  dateInput.value = dateKey;
+  dateOptionsElement.querySelectorAll('.date-chip').forEach((button) => {
+    const selected = button === selectedButton;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  timeHeadingElement.textContent = `Ближайшее время для записи — ${selectedButton.dataset.label}`;
+  if (shouldLoadSlots) loadSlots();
+  else updateBookingSubmit();
+}
+
+function renderBookingDates() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dates = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() + offset);
+    const label = offset === 0
+      ? 'Сегодня'
+      : offset === 1
+        ? 'Завтра'
+        : new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date).replace(/\.$/, '');
+    const shortDate = new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric',
+      month: 'short',
+    }).format(date).replace(/\.$/, '');
+    const fullDate = new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+    const dateKey = getLocalDateKey(date);
+
+    return `<button class="date-chip" type="button" data-date="${dateKey}" data-label="${escapeHtml(label)}" aria-label="${escapeHtml(`${label}, ${fullDate}`)}" aria-pressed="false">
+      <span class="date-chip-day">${escapeHtml(label)}</span>
+      <span class="date-chip-date">${escapeHtml(shortDate)}</span>
+    </button>`;
+  });
+  dateOptionsElement.innerHTML = dates.join('');
+  selectBookingDate(getLocalDateKey(today), false);
 }
 
 function showToast(message, type = 'success') {
@@ -111,8 +180,13 @@ function renderServices() {
   serviceGrid.querySelectorAll('[data-book-service]').forEach((button) => {
     button.addEventListener('click', () => {
       serviceSelect.value = button.dataset.bookService;
+      if (!serviceSelect.value) {
+        specialistSelect.value = '';
+        populateServiceOptions(state.services, button.dataset.bookService);
+        populateSpecialistOptions(state.specialists);
+      }
+      serviceSelect.dispatchEvent(new Event('change', { bubbles: true }));
       $('#booking').scrollIntoView({ behavior: 'smooth' });
-      loadSlots();
     });
   });
 }
@@ -142,9 +216,19 @@ function renderSpecialists() {
   });
   artistGrid.querySelectorAll('[data-book-specialist]').forEach((button) => {
     button.addEventListener('click', () => {
-      specialistSelect.value = button.dataset.bookSpecialist;
+      const specialistId = button.dataset.bookSpecialist;
+      const specialistAvailable = [...specialistSelect.options]
+        .some((option) => option.value === specialistId);
+      if (serviceSelect.value && !specialistAvailable) {
+        serviceSelect.value = '';
+        populateServiceOptions(state.services);
+        populateSpecialistOptions(state.specialists);
+      }
+      specialistSelect.value = specialistId;
+      enhanceSelect(specialistSelect);
       $('#booking').scrollIntoView({ behavior: 'smooth' });
-      loadSlots();
+      if (serviceSelect.value) loadSlots();
+      else updateBookingServicesForSpecialist();
     });
   });
 }
@@ -157,6 +241,7 @@ function syncCustomSelect(select) {
   const selectedOption = select.selectedOptions[0];
   const isPlaceholder = !select.value;
 
+  trigger.disabled = select.disabled;
   value.textContent = selectedOption?.textContent || 'Выберите значение';
   value.classList.toggle('placeholder', isPlaceholder);
   trigger.setAttribute('aria-expanded', String(!control.querySelector('.select-menu').hidden));
@@ -284,16 +369,38 @@ function enhanceSelect(select) {
   refreshCustomSelect(select);
 }
 
-function populateBookingSelects() {
-  serviceSelect.innerHTML = '<option value="">Выберите услугу</option>' + state.services.map((service) =>
-    `<option value="${service.id}">${escapeHtml(service.title)} — ${formatPrice(service.price)} ₸ / ${service.durationMinutes} мин</option>`
-  ).join('');
-  specialistSelect.innerHTML = '<option value="">Выберите специалиста</option>' + state.specialists
-    .filter((specialist) => specialist.isActive)
+function populateSpecialistOptions(specialists, selectedId = '') {
+  const activeSpecialists = specialists.filter((specialist) => specialist.isActive);
+  specialistSelect.innerHTML = '<option value="">Выберите специалиста</option>' + activeSpecialists
     .map((specialist) => `<option value="${specialist.id}">${escapeHtml(specialist.fullName)} — ${escapeHtml(specialist.specialization)}</option>`)
     .join('');
-  enhanceSelect(serviceSelect);
+  specialistSelect.value = activeSpecialists.some((specialist) => String(specialist.id) === selectedId)
+    ? selectedId
+    : '';
+  specialistSelect.disabled = activeSpecialists.length === 0;
   enhanceSelect(specialistSelect);
+  updateBookingSubmit();
+}
+
+function populateServiceOptions(services, selectedId = '') {
+  serviceSelect.innerHTML = '<option value="">Выберите услугу</option>' + services.map((service) =>
+    `<option value="${service.id}">${escapeHtml(service.title)} — ${formatPrice(service.price)} ₸ / ${service.durationMinutes} мин</option>`
+  ).join('');
+  serviceSelect.value = services.some((service) => String(service.id) === selectedId)
+    ? selectedId
+    : '';
+  serviceSelect.disabled = services.length === 0;
+  enhanceSelect(serviceSelect);
+  updateBookingSubmit();
+}
+
+function populateBookingSelects() {
+  const selectedServiceId = serviceSelect.value;
+  const selectedSpecialistId = specialistSelect.value;
+  populateServiceOptions(state.services, selectedServiceId);
+  populateSpecialistOptions(state.specialists, selectedSpecialistId);
+  if (selectedServiceId) updateBookingSpecialists();
+  else if (selectedSpecialistId) updateBookingServicesForSpecialist();
 }
 
 document.addEventListener('click', (event) => {
@@ -303,29 +410,41 @@ document.addEventListener('click', (event) => {
 });
 
 function generateTimeSlots(specialist, service, date, busySlots) {
-  const durationMs = service.durationMinutes * 60_000;
+  const durationMinutes = service.durationMinutes;
+  const durationMs = durationMinutes * 60_000;
+  const now = new Date();
   const results = [];
-  for (let minutes = specialist.workStartHour * 60; minutes + service.durationMinutes <= specialist.workEndHour * 60; minutes += 30) {
+  for (let minutes = specialist.workStartHour * 60; minutes + durationMinutes <= specialist.workEndHour * 60; minutes += 30) {
     const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
     const slotDate = new Date(`${date}T${time}:00`);
+    if (slotDate <= now) continue;
+
     const slotEnd = new Date(slotDate.getTime() + durationMs);
     const occupied = busySlots.some((slot) => {
       const start = new Date(slot.appointmentDate);
       const end = new Date(slot.endTime);
       return slotDate < end && slotEnd > start;
     });
-    if (!occupied && slotDate > new Date()) results.push(time);
+    results.push({ time, available: !occupied });
   }
   return results;
 }
 
 async function loadSlots() {
+  const requestId = ++state.slotRequestId;
   state.selectedTime = '';
+  selectedTimeElement.hidden = true;
+  selectedTimeElement.textContent = '';
+  updateBookingSubmit();
   const specialistId = specialistSelect.value;
   const serviceId = serviceSelect.value;
   const date = dateInput.value;
-  if (!specialistId || !serviceId || !date) {
-    slotsElement.textContent = 'Выберите услугу, специалиста и дату.';
+  if (!serviceId || !specialistId || !date) {
+    slotsElement.textContent = !serviceId
+      ? 'Выберите услугу, специалиста и дату.'
+      : !specialistId
+        ? 'Выберите специалиста и дату.'
+        : 'Выберите дату, чтобы увидеть свободное время.';
     return;
   }
   slotsElement.textContent = 'Проверяем расписание…';
@@ -334,21 +453,145 @@ async function loadSlots() {
       api(`/specialists/${specialistId}/schedule?date=${encodeURIComponent(date)}`, { token: '' }),
       Promise.resolve(state.specialists.find((item) => String(item.id) === specialistId)),
     ]);
+    if (requestId !== state.slotRequestId) return;
+
     const service = state.services.find((item) => String(item.id) === serviceId);
+    if (!specialist || !service) {
+      throw new Error('Не удалось определить специалиста или услугу.');
+    }
+
     const slots = generateTimeSlots(specialist, service, date, schedule.busySlots || []);
     if (!slots.length) {
       slotsElement.textContent = 'На эту дату нет свободного времени. Попробуй другую.';
       return;
     }
-    slotsElement.innerHTML = slots.map((time) => `<button class="time-chip" type="button" data-time="${time}">${time}</button>`).join('');
+    const allOccupied = slots.every((slot) => !slot.available);
+    slotsElement.innerHTML = slots.map((slot) => `
+      <button
+        class="time-chip"
+        type="button"
+        data-time="${slot.time}"
+        aria-pressed="false"
+        ${slot.available ? '' : `disabled aria-label="${slot.time}, время занято" title="Время занято"`}
+      >${slot.time}</button>
+    `).join('') + (allOccupied
+      ? '<span class="time-slots-note">Все интервалы на эту дату заняты.</span>'
+      : '');
     slotsElement.querySelectorAll('[data-time]').forEach((button) => {
       button.addEventListener('click', () => {
+        if (button.disabled) return;
         state.selectedTime = button.dataset.time;
-        slotsElement.querySelectorAll('.time-chip').forEach((chip) => chip.classList.toggle('selected', chip === button));
+        selectedTimeElement.textContent = `Выбрано время: ${state.selectedTime}`;
+        selectedTimeElement.hidden = false;
+        updateBookingSubmit();
+        slotsElement.querySelectorAll('.time-chip').forEach((chip) => {
+          const selected = chip === button;
+          chip.classList.toggle('selected', selected);
+          chip.setAttribute('aria-pressed', String(selected));
+        });
       });
     });
   } catch (error) {
-    slotsElement.textContent = error.message;
+    if (requestId === state.slotRequestId) {
+      slotsElement.textContent = error.message;
+    }
+  }
+}
+
+async function updateBookingSpecialists() {
+  const requestId = ++state.specialistRequestId;
+  state.serviceRequestId += 1;
+  state.slotRequestId += 1;
+  state.selectedTime = '';
+  selectedTimeElement.hidden = true;
+  selectedTimeElement.textContent = '';
+  updateBookingSubmit();
+  const serviceId = serviceSelect.value;
+  const selectedSpecialistId = specialistSelect.value;
+
+  if (!serviceId) {
+    populateSpecialistOptions(state.specialists, selectedSpecialistId);
+    slotsElement.textContent = 'Выберите услугу, специалиста и дату.';
+    return;
+  }
+
+  specialistSelect.disabled = true;
+  specialistSelect.innerHTML = '<option value="">Загружаем специалистов…</option>';
+  enhanceSelect(specialistSelect);
+  slotsElement.textContent = 'Подбираем специалистов…';
+
+  try {
+    const specialists = await api(`/specialists?serviceId=${encodeURIComponent(serviceId)}`, { token: '' });
+    if (requestId !== state.specialistRequestId || serviceSelect.value !== serviceId) return;
+
+    populateSpecialistOptions(specialists, selectedSpecialistId);
+    if (!specialists.length) {
+      slotsElement.textContent = 'Для этой услуги пока нет доступных специалистов.';
+      return;
+    }
+
+    if (specialistSelect.value && dateInput.value) {
+      await loadSlots();
+    } else {
+      slotsElement.textContent = specialistSelect.value
+        ? 'Выберите дату, чтобы увидеть свободное время.'
+        : 'Выберите специалиста и дату.';
+    }
+  } catch (error) {
+    if (requestId !== state.specialistRequestId) return;
+    populateSpecialistOptions([]);
+    slotsElement.textContent = `Не удалось загрузить специалистов: ${error.message}`;
+  }
+}
+
+async function updateBookingServicesForSpecialist() {
+  const requestId = ++state.serviceRequestId;
+  state.specialistRequestId += 1;
+  state.slotRequestId += 1;
+  state.selectedTime = '';
+  selectedTimeElement.hidden = true;
+  selectedTimeElement.textContent = '';
+  updateBookingSubmit();
+  const specialistId = specialistSelect.value;
+  const selectedServiceId = serviceSelect.value;
+
+  if (!specialistId) {
+    populateServiceOptions(state.services, selectedServiceId);
+    if (serviceSelect.value) {
+      await updateBookingSpecialists();
+    } else {
+      slotsElement.textContent = 'Выберите услугу и специалиста.';
+    }
+    return;
+  }
+
+  serviceSelect.disabled = true;
+  serviceSelect.innerHTML = '<option value="">Подбираем услуги…</option>';
+  enhanceSelect(serviceSelect);
+  slotsElement.textContent = 'Подбираем услуги для выбранного мастера…';
+
+  try {
+    const services = await api(
+      `/services?specialistId=${encodeURIComponent(specialistId)}`,
+      { token: '' }
+    );
+    if (requestId !== state.serviceRequestId || specialistSelect.value !== specialistId) return;
+
+    populateServiceOptions(services, selectedServiceId);
+    if (!services.length) {
+      slotsElement.textContent = 'Для выбранного мастера пока нет доступных услуг.';
+      return;
+    }
+
+    if (serviceSelect.value) {
+      await updateBookingSpecialists();
+    } else {
+      slotsElement.textContent = 'Выберите услугу для выбранного мастера.';
+    }
+  } catch (error) {
+    if (requestId !== state.serviceRequestId) return;
+    populateServiceOptions([]);
+    slotsElement.textContent = `Не удалось загрузить услуги: ${error.message}`;
   }
 }
 
@@ -566,7 +809,15 @@ $('#auth-switch').addEventListener('click', () => setAuthMode(state.authMode ===
 $('#auth-close').addEventListener('click', () => authDialog.close());
 $('#menu-button').addEventListener('click', () => $('.main-nav').classList.toggle('open'));
 $('.main-nav').querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('.main-nav').classList.remove('open')));
-[serviceSelect, specialistSelect, dateInput].forEach((element) => element.addEventListener('change', loadSlots));
+serviceSelect.addEventListener('change', updateBookingSpecialists);
+specialistSelect.addEventListener('change', () => {
+  if (serviceSelect.value) loadSlots();
+  else updateBookingServicesForSpecialist();
+});
+dateOptionsElement.addEventListener('click', (event) => {
+  const button = event.target.closest('.date-chip');
+  if (button) selectBookingDate(button.dataset.date);
+});
 
 $('#auth-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -620,11 +871,19 @@ $('#booking-form').addEventListener('submit', async (event) => {
     await api('/appointments', { method: 'POST', body: payload });
     formElement.reset();
     state.selectedTime = '';
+    selectedTimeElement.hidden = true;
+    selectedTimeElement.textContent = '';
+    selectBookingDate(getLocalDateKey(new Date()), false);
+    populateBookingSelects();
+    updateBookingSubmit();
     slotsElement.textContent = 'Запись создана. Увидимся в студии!';
     await loadAppointments();
     showToast('Запись создана. Увидимся совсем скоро.');
     $('#my-appointments').scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
+    if (error.message.includes('уже занято')) {
+      await loadSlots();
+    }
     showToast(error.message, 'error');
   }
 });
@@ -674,7 +933,8 @@ $('#admin-specialist-form').addEventListener('submit', async (event) => {
   }
 });
 
-dateInput.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+renderBookingDates();
+updateBookingSubmit();
 updateHeader();
 refreshCatalog().catch((error) => {
   serviceGrid.innerHTML = `<div class="loading-card">Не удалось загрузить каталог: ${escapeHtml(error.message)}. Убедись, что API запущен.</div>`;

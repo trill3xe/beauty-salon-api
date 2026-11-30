@@ -5,21 +5,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f3f1ec" />
-  <meta name="description" content="Sonder Studio — независимый салон красоты. Услуги, специалисты и запись онлайн." />
-  <title>Sonder Studio</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <meta name="description" content="Subliminals - салон красоты. Услуги, специалисты и запись онлайн." />
+  <title>Subliminals Beauty Studio</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="module" src="./app.js"></script>
 </head>
 
 <body>
-  <div class="announcement"></div>
-
   <header class="site-header">
-    <a class="brand" href="#" aria-label="Sonder Studio — главная">
-      <span class="brand-mark">S.</span>
-      <span class="brand-name">SONDER<br /><small>BEAUTY STUDIO</small></span>
-    </a>
+    <span class="brand-name">SUBLIMINALS<br /><small>BEAUTY STUDIO</small></span>
     <nav class="main-nav" aria-label="Главная навигация">
       <a href="#services">Услуги</a>
       <a href="#artists">Специалисты</a>
@@ -57,16 +51,16 @@
       <div class="hero-ticker" aria-hidden="true">
         <div class="hero-ticker-track">
           <div class="hero-ticker-group">
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
           </div>
           <div class="hero-ticker-group">
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
-            <span>ФОРМА. ЦВЕТ. УХОД.</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
+            <span>SUBLIMINALS · SUBLIMINALS · SUBLIMINALS</span>
           </div>
         </div>
       </div>
@@ -89,9 +83,8 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">02 / УСЛУГИ</p>
-          <h2>The service<br /><em>menu.</em></h2>
+          <h2>Сервис<br /><em>меню.</em></h2>
         </div>
-        <p class="section-aside">Точный подход.<br />Внимание к деталям.</p>
       </div>
       <div class="service-grid" id="service-grid" aria-live="polite">
         <div class="loading-card">Загружаем меню <span class="loading-dots">•••</span></div>
@@ -103,7 +96,7 @@
         <div class="section-heading light-heading">
           <div>
             <p class="eyebrow">03 / КОМАНДА</p>
-            <h2>Meet the<br /><em>artists.</em></h2>
+            <h2>Познакомьтесь с<br /><em>мастерами.</em></h2>
           </div>
         </div>
         <div class="artist-grid" id="artist-grid" aria-live="polite">
@@ -115,8 +108,12 @@
     <section class="booking-section section-wrap" id="booking">
       <div class="booking-intro">
         <p class="eyebrow">04 / ЗАПИСЬ</p>
-        <h2>Choose a<br /><em>time.</em></h2>
+        <h2>Выберите<br /><em>время.</em></h2>
         <p>Выберите услугу, специалиста и свободное время. Онлайн-запись займёт всего пару минут.</p>
+        <div class="booking-location">
+          <span class="eyebrow">МЫ НАХОДИМСЯ ПО АДРЕСУ</span>
+          <a href="https://2gis.kz/almaty/firm/70000001075096823/76.933625%2C43.266721?m=76.933765%2C43.266677%2F19.36" target="_blank" rel="noopener noreferrer"><span>ул. Маметовой, 67<br />Алматы ↗</span></a>
+        </div>
         <div class="booking-aside">ОНЛАЙН-ЗАПИСЬ.</div>
       </div>
       <div class="booking-form-wrap">
@@ -131,15 +128,18 @@
             <option value="">Выберите специалиста</option>
           </select>
 
-          <label class="field-label" for="booking-date">03 — ДАТА</label>
-          <input id="booking-date" name="date" type="date" required />
-          <div class="time-slots" id="time-slots" aria-live="polite">Выберите услугу, специалиста и дату.</div>
+          <label class="field-label" id="booking-date-label">03 — ДАТА</label>
+          <div class="date-options" id="booking-dates" role="group" aria-labelledby="booking-date-label"></div>
+          <input id="booking-date" name="date" type="hidden" />
+          <p class="time-slots-heading" id="booking-time-heading" aria-live="polite"></p>
+          <div class="time-slots" id="time-slots" aria-live="polite">Выберите услугу и специалиста.</div>
+          <p class="selected-time" id="selected-time" role="status" aria-live="polite" hidden></p>
 
           <label class="field-label" for="booking-notes">04 — ПОЖЕЛАНИЯ <span>(НЕОБЯЗАТЕЛЬНО)</span></label>
           <textarea id="booking-notes" name="notes" rows="2"
             placeholder="Пожелания, настроение, важные детали"></textarea>
 
-          <button class="button button-dark booking-submit" type="submit">ЗАБРОНИРОВАТЬ ВРЕМЯ <span>↗</span></button>
+          <button class="button button-dark booking-submit" type="submit" disabled>ЗАБРОНИРОВАТЬ ВРЕМЯ <span>↗</span></button>
           <p class="form-footnote">Отправляя заявку, вы подтверждаете выбранные услугу и время записи.</p>
         </form>
       </div>
@@ -208,22 +208,38 @@
         </div>
       </div>
     </section>
-
-    <section class="closing-banner">
-      <p class="eyebrow">SONDER BEAUTY STUDIO</p>
-      <h2>Стиль<br /><em>в деталях.</em></h2>
-      <a class="button button-light" href="#booking">ВЫБРАТЬ ВРЕМЯ <span>↗</span></a>
-      <div class="closing-index">SONDER STUDIO<br />ALMATY · 2026</div>
-    </section>
   </main>
 
   <footer class="site-footer">
-    <a class="brand footer-brand" href="#">
-      <span class="brand-mark">S.</span>
-      <span class="brand-name">SONDER<br /><small>BEAUTY STUDIO</small></span>
-    </a>
-    <span class="footer-copy">© SONDER STUDIO 2026</span>
-    <a href="#top" class="back-top">НАВЕРХ ↑</a>
+    <div class="footer-details">
+      <div class="footer-address">
+        <p class="eyebrow">НАШ АДРЕС</p>
+        <a href="https://2gis.kz/almaty/firm/70000001075096823/76.933625%2C43.266721?m=76.933765%2C43.266677%2F19.36" target="_blank" rel="noopener noreferrer">
+          <span class="footer-address-street">ул. Маметовой, 67</span>
+          <span class="footer-address-city">Алматы <span aria-hidden="true">↗</span></span>
+        </a>
+        <span class="footer-directions">ОТКРЫТЬ МАРШРУТ НА КАРТЕ</span>
+      </div>
+      <div class="footer-contact">
+        <p class="eyebrow">КОНТАКТЫ</p>
+        <a class="footer-phone" href="tel:+77750070377">+7 775 007-03-77</a>
+        <div class="footer-socials" aria-label="Социальные сети">
+          <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle class="social-icon-dot" cx="17.5" cy="6.8" r="1"></circle></svg>
+          </a>
+          <a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer" aria-label="TikTok">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.2a4.2 4.2 0 1 1-3.4-4.1"></path><path d="M14 3c.4 3 2.2 4.8 5 5.2"></path></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <a class="brand footer-brand" href="#" aria-label="Subliminals — наверх">
+        <span class="brand-name">SUBLIMINALS<br /><small>BEAUTY STUDIO</small></span>
+      </a>
+      <span class="footer-copy">© SUBLIMINALS, 2026</span>
+      <a href="#" class="back-top">НАВЕРХ ↑</a>
+    </div>
   </footer>
 
   <dialog class="auth-dialog" id="auth-dialog">

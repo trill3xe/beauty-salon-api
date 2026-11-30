@@ -1,8 +1,10 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { specialistCanPerformService } from '../utils/serviceSpecialist.js';
 import { collectUnknownFields, isIsoDateTime } from '../utils/validation.js';
 
 const ALLOWED_STATUSES = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
+const BOOKING_WINDOW_DAYS = 7;
 
 const APPOINTMENT_INCLUDE = {
   user: {
@@ -40,6 +42,31 @@ function parsePositiveId(rawId) {
     throw ApiError.badRequest('Некорректный ID записи');
   }
   return id;
+}
+
+function validateBookingStart(startDate) {
+  const now = new Date();
+  if (startDate <= now) {
+    throw ApiError.badRequest('Нельзя записаться на прошедшее время');
+  }
+
+  if (
+    startDate.getMinutes() % 30 !== 0 ||
+    startDate.getSeconds() !== 0 ||
+    startDate.getMilliseconds() !== 0
+  ) {
+    throw ApiError.badRequest('Выберите время с шагом 30 минут');
+  }
+
+  const firstBookableDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const lastBookableDate = new Date(firstBookableDate);
+  lastBookableDate.setDate(lastBookableDate.getDate() + BOOKING_WINDOW_DAYS - 1);
+  lastBookableDate.setHours(23, 59, 59, 999);
+  if (startDate > lastBookableDate) {
+    throw ApiError.badRequest(
+      `Запись доступна только на ближайшие ${BOOKING_WINDOW_DAYS} календарных дней`
+    );
+  }
 }
 
 function validateWithinWorkingHours(startDate, endDate, specialist) {
@@ -174,6 +201,8 @@ export async function createAppointment(payload, currentUser) {
     throw ApiError.badRequest('Ошибка валидации данных записи', errors);
   }
 
+  validateBookingStart(startDate);
+
   const [specialist, service] = await Promise.all([
     prisma.specialist.findUnique({ where: { id: specialistId } }),
     prisma.service.findUnique({ where: { id: serviceId } }),
@@ -187,6 +216,9 @@ export async function createAppointment(payload, currentUser) {
   }
   if (!service) {
     throw ApiError.notFound('Услуга не найдена');
+  }
+  if (!specialistCanPerformService(specialist, service)) {
+    throw ApiError.badRequest('Выбранный специалист не оказывает эту услугу');
   }
 
   const endDate = new Date(startDate.getTime() + service.durationMinutes * 60000);

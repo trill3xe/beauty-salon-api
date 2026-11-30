@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { specialistCanPerformService } from '../utils/serviceSpecialist.js';
 import { collectUnknownFields } from '../utils/validation.js';
 
 function parsePositiveId(rawId) {
@@ -58,10 +59,32 @@ function normalizeOptionalImageUrl(value, errors) {
   return imageUrl;
 }
 
-export async function getAllSpecialists() {
-  return prisma.specialist.findMany({
+export async function getAllSpecialists(rawServiceId) {
+  if (rawServiceId === undefined) {
+    return prisma.specialist.findMany({
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  if (typeof rawServiceId !== 'string' || !/^[1-9]\d*$/.test(rawServiceId)) {
+    throw ApiError.badRequest('Некорректный serviceId');
+  }
+
+  const service = await prisma.service.findUnique({
+    where: { id: Number(rawServiceId) },
+  });
+  if (!service) {
+    throw ApiError.notFound('Услуга не найдена');
+  }
+
+  const specialists = await prisma.specialist.findMany({
+    where: { isActive: true },
     orderBy: { id: 'asc' },
   });
+
+  return specialists.filter((specialist) =>
+    specialistCanPerformService(specialist, service)
+  );
 }
 
 export async function getSpecialistById(rawId) {

@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
+import { specialistCanPerformService } from '../utils/serviceSpecialist.js';
 import { collectUnknownFields } from '../utils/validation.js';
 
 function parsePositiveId(rawId) {
@@ -10,7 +11,7 @@ function parsePositiveId(rawId) {
   return id;
 }
 
-export async function getAllServices(category) {
+export async function getAllServices(category, rawSpecialistId) {
   const where = {};
   if (category !== undefined && typeof category !== 'string') {
     throw ApiError.badRequest('Параметр category должен быть строкой');
@@ -18,10 +19,28 @@ export async function getAllServices(category) {
   if (typeof category === 'string' && category.trim()) {
     where.category = category.trim();
   }
-  return prisma.service.findMany({
+  let specialist;
+  if (rawSpecialistId !== undefined) {
+    if (typeof rawSpecialistId !== 'string' || !/^[1-9]\d*$/.test(rawSpecialistId)) {
+      throw ApiError.badRequest('Некорректный specialistId');
+    }
+
+    specialist = await prisma.specialist.findUnique({
+      where: { id: Number(rawSpecialistId) },
+    });
+    if (!specialist) {
+      throw ApiError.notFound('Специалист не найден');
+    }
+  }
+
+  const services = await prisma.service.findMany({
     where,
     orderBy: { id: 'asc' },
   });
+
+  if (!specialist) return services;
+  if (!specialist.isActive) return [];
+  return services.filter((service) => specialistCanPerformService(specialist, service));
 }
 
 export async function getServiceById(rawId) {

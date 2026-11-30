@@ -8,7 +8,7 @@ import {
 
 export async function listServices(req, res, next) {
   try {
-    const items = await getAllServices(req.query.category);
+    const items = await getAllServices(req.query.category, req.query.specialistId);
     res.status(200).json({ success: true, data: items });
   } catch (err) {
     next(err);

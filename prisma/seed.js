@@ -11,13 +11,14 @@ async function main() {
   await prisma.user.deleteMany();
 
   const adminHash = await argon2.hash('Admin123!');
-  const userHash = await argon2.hash('User123!');
+  const userHash1 = await argon2.hash('User123!');
+  const userHash2 = await argon2.hash('!321resU')
 
   await prisma.user.create({
     data: {
       email: 'admin@salon.com',
       name: 'Администратор Салона',
-      phone: '+77001112233',
+      phone: '+71231231231',
       passwordHash: adminHash,
       role: 'ADMIN',
     },
@@ -25,10 +26,10 @@ async function main() {
 
   const client1 = await prisma.user.create({
     data: {
-      email: 'alina@mail.com',
-      name: 'Алина Серикова',
-      phone: '+77012223344',
-      passwordHash: userHash,
+      email: 'angela@mail.com',
+      name: 'Анжела',
+      phone: '+71111111111',
+      passwordHash: userHash1,
       role: 'USER',
     },
   });
@@ -36,19 +37,19 @@ async function main() {
   const client2 = await prisma.user.create({
     data: {
       email: 'timur@mail.com',
-      name: 'Тимур Ахметов',
-      phone: '+77023334455',
-      passwordHash: userHash,
+      name: 'Тимур',
+      phone: '+72222222222',
+      passwordHash: userHash2,
       role: 'USER',
     },
   });
 
   const spec1 = await prisma.specialist.create({
     data: {
-      fullName: 'Елена Морозова',
+      fullName: 'Molly Santana',
       specialization: 'Топ-стилист / Колорист',
       bio: 'Опыт работы 7 лет, сложное окрашивание и уход за волосами.',
-      workStartHour: 9,
+      workStartHour: 10,
       workEndHour: 19,
       isActive: true,
     },
@@ -56,22 +57,33 @@ async function main() {
 
   const spec2 = await prisma.specialist.create({
     data: {
-      fullName: 'Айгерим Нурланова',
+      fullName: 'k3',
       specialization: 'Мастер ногтевого сервиса',
       bio: 'Аппаратный маникюр, наращивание и дизайн ногтей.',
-      workStartHour: 10,
-      workEndHour: 20,
+      workStartHour: 9,
+      workEndHour: 18,
       isActive: true,
     },
   });
 
   const spec3 = await prisma.specialist.create({
     data: {
-      fullName: 'Данияр Касымов',
+      fullName: 'pz\'',
       specialization: 'Барбер / Мужской стилист',
       bio: 'Мужские стрижки, оформление бороды и бритьё.',
       workStartHour: 10,
       workEndHour: 19,
+      isActive: true,
+    },
+  });
+
+  const spec4 = await prisma.specialist.create({
+    data: {
+      fullName: '1oneam',
+      specialization: 'Барбер / Мужской стилист',
+      bio: 'Мужские стрижки, оформление бороды и бритьё.',
+      workStartHour: 9,
+      workEndHour: 18,
       isActive: true,
     },
   });
@@ -98,10 +110,20 @@ async function main() {
 
   const serviceMensCut = await prisma.service.create({
     data: {
-      title: 'Мужская стрижка Fade + укладка',
+      title: 'Мужская стрижка + укладка',
       description: 'Классическая или современная стрижка с мытьём головы.',
       price: 7000,
       durationMinutes: 45,
+      category: 'Барбершоп',
+    },
+  });
+
+  await prisma.service.create({
+    data: {
+      title: 'Оформление бороды',
+      description: 'Подравнивание длины и оформление контуров с учётом формы лица.',
+      price: 5000,
+      durationMinutes: 30,
       category: 'Барбершоп',
     },
   });

@@ -9,7 +9,7 @@ import {
 
 export async function listSpecialists(req, res, next) {
   try {
-    const items = await getAllSpecialists();
+    const items = await getAllSpecialists(req.query.serviceId);
     res.status(200).json({ success: true, data: items });
   } catch (err) {
     next(err);
