@@ -18,7 +18,8 @@ export async function registerUser(payload = {}) {
   const { email, password, name, phone } = payload;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const trimmedName = typeof name === 'string' ? name.trim() : '';
-  const trimmedPhone = typeof phone === 'string' && phone.trim() ? phone.trim() : null;
+  const normalizedPhone =
+    typeof phone === 'string' ? phone.trim().replace(/[\s()-]/g, '') : '';
 
   const errors = {};
   collectUnknownFields(payload, ['email', 'password', 'name', 'phone'], errors);
@@ -31,8 +32,8 @@ export async function registerUser(payload = {}) {
   if (!trimmedName || trimmedName.length < 2) {
     errors.name = 'Имя должно содержать минимум 2 символа';
   }
-  if (phone !== undefined && phone !== null && typeof phone !== 'string') {
-    errors.phone = 'Телефон должен быть строкой';
+  if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+    errors.phone = 'Укажите номер в международном формате, например +7 777 123 45 67';
   }
 
   if (Object.keys(errors).length > 0) {
@@ -54,7 +55,7 @@ export async function registerUser(payload = {}) {
     data: {
       email: normalizedEmail,
       name: trimmedName,
-      phone: trimmedPhone,
+      phone: normalizedPhone,
       passwordHash,
       role: 'USER',
     },

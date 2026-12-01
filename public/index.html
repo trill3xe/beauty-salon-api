@@ -162,7 +162,7 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">АДМИН-ПАНЕЛЬ</p>
-            <h2>Control<br /><em>room.</em></h2>
+            <h2>Управление</h2>
           </div>
         </div>
         <div class="admin-grid">
@@ -200,10 +200,6 @@
           <div>
             <h3>Специалисты <span class="count-label" id="admin-specialist-count"></span></h3>
             <div id="admin-specialists" class="admin-list"></div>
-          </div>
-          <div>
-            <h3>Записи <span class="count-label" id="admin-appointment-count"></span></h3>
-            <div id="admin-appointments" class="admin-list"></div>
           </div>
         </div>
       </div>
@@ -253,14 +249,48 @@
         <label for="auth-name">КАК К ВАМ ОБРАЩАТЬСЯ?</label>
         <input id="auth-name" name="name" autocomplete="name" />
       </div>
+      <div id="register-phone-wrap" hidden>
+        <label for="auth-phone">НОМЕР ТЕЛЕФОНА</label>
+        <input id="auth-phone" name="phone" type="tel" autocomplete="tel" placeholder="+7" />
+      </div>
       <label for="auth-email">EMAIL</label>
       <input id="auth-email" name="email" type="email" autocomplete="email" required />
       <label for="auth-password">ПАРОЛЬ</label>
       <input id="auth-password" name="password" type="password" autocomplete="current-password" required
         minlength="6" />
+      <p class="auth-feedback" id="auth-feedback" role="alert" aria-live="assertive" hidden></p>
       <button class="button button-dark" type="submit" id="auth-submit">ВОЙТИ ↗</button>
     </form>
     <button class="auth-switch" id="auth-switch" type="button">Нет аккаунта? <span>Зарегистрироваться</span></button>
+  </dialog>
+
+  <dialog class="booking-confirm-dialog" id="booking-confirm-dialog" aria-labelledby="booking-confirm-title">
+    <div class="dialog-top">
+      <span class="eyebrow">ЗАПИСЬ СОЗДАНА</span>
+      <button class="icon-button dialog-close" id="booking-confirm-close" type="button" aria-label="Закрыть"
+        autofocus>×</button>
+    </div>
+    <h2 id="booking-confirm-title">До встречи<br /><em>в студии.</em></h2>
+    <div class="booking-confirm-details">
+      <div><span>УСЛУГА</span><strong id="booking-confirm-service"></strong></div>
+      <div><span>СПЕЦИАЛИСТ</span><strong id="booking-confirm-specialist"></strong></div>
+      <div><span>ДАТА И ВРЕМЯ</span><strong id="booking-confirm-datetime"></strong></div>
+      <div><span>СТОИМОСТЬ</span><strong id="booking-confirm-price"></strong></div>
+      <div id="booking-confirm-notes-wrap" hidden><span>ПОЖЕЛАНИЕ</span><strong id="booking-confirm-notes"></strong></div>
+    </div>
+    <div class="booking-confirm-location">
+      <div>
+        <span class="eyebrow">АДРЕС</span>
+        <a href="https://2gis.kz/almaty/firm/70000001075096823/76.933625%2C43.266721?m=76.933765%2C43.266677%2F19.36"
+          target="_blank" rel="noopener noreferrer">ул. Маметовой, 67, Алматы ↗</a>
+      </div>
+      <iframe
+        src="https://widgets.2gis.com/widget?type=firmsonmap&amp;options=%7B%22pos%22%3A%7B%22lat%22%3A43.266721%2C%22lon%22%3A76.933625%2C%22zoom%22%3A16%7D%2C%22opt%22%3A%7B%22city%22%3A%22almaty%22%7D%2C%22org%22%3A%2270000001075096823%22%7D"
+        title="Карта 2GIS: ул. Маметовой, 67, Алматы"
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <p class="booking-confirm-feedback" id="booking-confirm-feedback" role="status" aria-live="polite" hidden></p>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

@@ -102,6 +102,23 @@ async function checkSlotConflict(specialistId, startDate, endDate, excludeAppoin
   }
 }
 
+export async function updateAppointmentStatuses() {
+  const now = new Date();
+  return prisma.$transaction([
+    prisma.appointment.updateMany({
+      where: { status: 'PENDING' },
+      data: { status: 'CONFIRMED' },
+    }),
+    prisma.appointment.updateMany({
+      where: {
+        status: 'CONFIRMED',
+        endTime: { lte: now },
+      },
+      data: { status: 'COMPLETED' },
+    }),
+  ]);
+}
+
 export async function getAllAppointments(currentUser, query = {}) {
   const where = {};
 
@@ -143,6 +160,8 @@ export async function getAllAppointments(currentUser, query = {}) {
     where.specialistId = Number(query.specialistId);
   }
 
+  await updateAppointmentStatuses();
+
   return prisma.appointment.findMany({
     where,
     include: APPOINTMENT_INCLUDE,
@@ -152,6 +171,8 @@ export async function getAllAppointments(currentUser, query = {}) {
 
 export async function getAppointmentById(rawId, currentUser) {
   const id = parsePositiveId(rawId);
+
+  await updateAppointmentStatuses();
 
   const appointment = await prisma.appointment.findUnique({
     where: { id },
@@ -232,7 +253,7 @@ export async function createAppointment(payload, currentUser) {
       serviceId,
       appointmentDate: startDate,
       endTime: endDate,
-      status: 'PENDING',
+      status: 'CONFIRMED',
       notes,
     },
     include: APPOINTMENT_INCLUDE,
@@ -271,6 +292,12 @@ export async function updateAppointment(rawId, payload, currentUser) {
         'Клиент может только перевести свою запись в статус CANCELLED'
       );
     }
+    if (
+      ['CANCELLED', 'COMPLETED'].includes(existing.status) ||
+      existing.appointmentDate <= new Date()
+    ) {
+      throw ApiError.badRequest('Уже начавшуюся или завершённую запись отменить нельзя');
+    }
 
     return prisma.appointment.update({
       where: { id },
@@ -280,21 +307,12 @@ export async function updateAppointment(rawId, payload, currentUser) {
   }
 
   const errors = {};
-  collectUnknownFields(payload, ['status', 'appointmentDate', 'notes'], errors);
+  collectUnknownFields(payload, ['appointmentDate', 'notes'], errors);
   if (Object.keys(errors).length > 0) {
     throw ApiError.badRequest('Некорректные поля обновления записи', errors);
   }
 
   const data = {};
-  if (payload.status !== undefined) {
-    const nextStatus =
-      typeof payload.status === 'string' ? payload.status.toUpperCase() : '';
-    if (!ALLOWED_STATUSES.includes(nextStatus)) {
-      throw ApiError.badRequest('Недопустимый статус записи');
-    }
-    data.status = nextStatus;
-  }
-
   if (payload.notes !== undefined) {
     if (payload.notes !== null && typeof payload.notes !== 'string') {
       throw ApiError.badRequest('Заметка должна быть строкой');

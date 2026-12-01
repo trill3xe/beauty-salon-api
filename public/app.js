@@ -40,7 +40,7 @@ function formatPrice(value) {
 
 function formatAppointmentStatus(status) {
   const labels = {
-    PENDING: 'Ожидает подтверждения',
+    PENDING: 'Подтверждена',
     CONFIRMED: 'Подтверждена',
     COMPLETED: 'Завершена',
     CANCELLED: 'Отменена',
@@ -133,6 +133,14 @@ function renderBookingDates() {
 }
 
 function showToast(message, type = 'success') {
+  if (authDialog.open) {
+    const feedback = $('#auth-feedback');
+    feedback.textContent = message;
+    feedback.classList.toggle('error', type === 'error');
+    feedback.hidden = false;
+    return;
+  }
+
   const toast = $('#toast');
   toast.textContent = message;
   toast.classList.toggle('error', type === 'error');
@@ -602,16 +610,36 @@ function openAuth(mode = 'login') {
 
 function setAuthMode(mode) {
   state.authMode = mode;
+  const feedback = $('#auth-feedback');
+  feedback.textContent = '';
+  feedback.hidden = true;
+  feedback.classList.remove('error');
   const register = mode === 'register';
   $('#auth-eyebrow').textContent = register ? 'РЕГИСТРАЦИЯ' : 'ЛИЧНЫЙ КАБИНЕТ';
   $('#auth-title').innerHTML = register ? 'Создать<br /><em>аккаунт.</em>' : 'Вход в<br /><em>аккаунт.</em>';
   $('#auth-submit').textContent = register ? 'СОЗДАТЬ АККАУНТ ↗' : 'ВОЙТИ ↗';
   $('#register-name-wrap').hidden = !register;
   $('#auth-name').required = register;
+  $('#register-phone-wrap').hidden = !register;
+  $('#auth-phone').required = register;
   $('#auth-password').autocomplete = register ? 'new-password' : 'current-password';
   $('#auth-switch').innerHTML = register
     ? 'Уже есть аккаунт? <span>Войти</span>'
     : 'Нет аккаунта? <span>Зарегистрироваться</span>';
+}
+
+function showBookingConfirmation({ service, specialist, appointmentDate, notes }) {
+  $('#booking-confirm-service').textContent = service?.title || 'Услуга';
+  $('#booking-confirm-specialist').textContent = specialist?.fullName || 'Специалист';
+  $('#booking-confirm-datetime').textContent = formatDate(appointmentDate);
+  $('#booking-confirm-price').textContent = service ? `${formatPrice(service.price)} ₸` : 'Уточните в салоне';
+
+  const notesWrap = $('#booking-confirm-notes-wrap');
+  notesWrap.hidden = !notes;
+  $('#booking-confirm-notes').textContent = notes || '';
+  $('#booking-confirm-feedback').hidden = true;
+  $('#booking-confirm-feedback').textContent = '';
+  $('#booking-confirm-dialog').showModal();
 }
 
 function updateHeader() {
@@ -622,16 +650,15 @@ function updateHeader() {
   $('#appointments-eyebrow').textContent = isAdmin ? 'ЗАПИСИ КЛИЕНТОВ' : 'ЛИЧНЫЙ КАБИНЕТ';
   $('#appointments-title').innerHTML = isAdmin ? 'Записи<br /><em>клиентов.</em>' : 'Мои<br /><em>записи.</em>';
   $('#admin-nav').hidden = !isAdmin;
+  $('#my-appointments').hidden = !state.user;
   if (!state.user) {
     button.textContent = 'Войти ↗';
     button.onclick = () => openAuth('login');
-    $('#my-appointments').hidden = true;
     $('#admin-panel').hidden = true;
     return;
   }
   button.textContent = `${state.user.name.split(' ')[0]} · Выйти`;
   button.onclick = () => logout();
-  $('#my-appointments').hidden = false;
   $('#admin-panel').hidden = !isAdmin;
   loadAppointments().catch((error) => showToast(error.message, 'error'));
   if (isAdmin) loadAdminData().catch((error) => showToast(error.message, 'error'));
@@ -650,19 +677,41 @@ async function loadAppointments() {
   const container = $('#appointments-list');
   const appointments = await api('/appointments');
   if (!appointments.length) {
-    container.innerHTML = '<div class="loading-card">Записей пока нет.</div>';
+    container.innerHTML = '<div class="loading-card">Записей нет.</div>';
     return;
   }
-  container.innerHTML = appointments.map((item) => `
-    <article class="appointment-row">
-      <div>
-        <h3>${escapeHtml(item.service?.title || 'Запись в студию')}</h3>
-        <p>${escapeHtml(item.specialist?.fullName || '')} · ${formatDate(item.appointmentDate)}</p>
+  const isAdmin = state.user?.role === 'ADMIN';
+  container.innerHTML = appointments.map((item) => {
+    const canCancel =
+      !isAdmin &&
+      !['CANCELLED', 'COMPLETED'].includes(item.status) &&
+      new Date(item.appointmentDate) > new Date();
+    const clientDetails = isAdmin ? `
+      <div class="appointment-client">
+        <span class="appointment-client-label">КЛИЕНТ</span>
+        <strong>${escapeHtml(item.user?.name || 'Имя не указано')}</strong>
+        <div class="appointment-client-contact">
+          ${item.user?.email
+            ? `<a href="mailto:${escapeHtml(item.user.email)}"><span>EMAIL</span>${escapeHtml(item.user.email)}</a>`
+            : '<span class="appointment-contact-missing">Email не указан</span>'}
+          ${item.user?.phone
+            ? `<a href="tel:${escapeHtml(item.user.phone)}"><span>ТЕЛЕФОН</span>${escapeHtml(item.user.phone)}</a>`
+            : '<span class="appointment-contact-missing">Телефон не указан</span>'}
+        </div>
       </div>
-      <span class="appointment-status">${escapeHtml(formatAppointmentStatus(item.status))}</span>
-      ${item.status !== 'CANCELLED' && item.status !== 'COMPLETED' ? `<button class="cancel-appointment" type="button" data-cancel-appointment="${item.id}">ОТМЕНИТЬ</button>` : ''}
-    </article>
-  `).join('');
+    ` : '';
+    return `
+      <article class="appointment-row${isAdmin ? ' admin-appointment-row' : ''}">
+        <div class="appointment-main">
+          <h3>${escapeHtml(item.service?.title || 'Запись в студию')}</h3>
+          <p>${escapeHtml(item.specialist?.fullName || '')} · ${formatDate(item.appointmentDate)}</p>
+        </div>
+        ${clientDetails}
+        <span class="appointment-status">${escapeHtml(formatAppointmentStatus(item.status))}</span>
+        ${canCancel ? `<button class="cancel-appointment" type="button" data-cancel-appointment="${item.id}">ОТМЕНИТЬ ЗАПИСЬ</button>` : ''}
+      </article>
+    `;
+  }).join('');
   container.querySelectorAll('[data-cancel-appointment]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
@@ -677,14 +726,12 @@ async function loadAppointments() {
 }
 
 async function loadAdminData() {
-  const [services, specialists, appointments] = await Promise.all([
+  const [services, specialists] = await Promise.all([
     api('/services'),
     api('/specialists'),
-    api('/appointments'),
   ]);
   $('#admin-service-count').textContent = `(${services.length})`;
   $('#admin-specialist-count').textContent = `(${specialists.length})`;
-  $('#admin-appointment-count').textContent = `(${appointments.length})`;
   $('#admin-services').innerHTML = services.map((service) => `
     <div class="admin-list-row">
       <span>${escapeHtml(service.title)}<small>${formatPrice(service.price)} ₸ · ${service.durationMinutes} мин</small></span>
@@ -695,42 +742,9 @@ async function loadAdminData() {
   $('#admin-specialists').innerHTML = specialists.map((specialist) => `
     <div class="admin-list-row">
       <span>${escapeHtml(specialist.fullName)}<small>${escapeHtml(specialist.specialization)} · ${specialist.isActive ? 'активен' : 'неактивен'}</small></span>
-      <button type="button" data-edit-specialist-image="${specialist.id}">${specialist.imageUrl ? 'ФОТО' : 'ДОБАВИТЬ ФОТО'}</button>
       <button type="button" data-toggle-specialist="${specialist.id}" data-active="${specialist.isActive}">${specialist.isActive ? 'ОТКЛЮЧИТЬ' : 'ВКЛЮЧИТЬ'}</button>
     </div>
   `).join('') || '<p>Специалистов пока нет.</p>';
-  $('#admin-appointments').innerHTML = appointments.map((appointment) => `
-    <div class="admin-list-row">
-      <span>${escapeHtml(appointment.user?.name || 'Клиент')} · ${escapeHtml(appointment.service?.title || 'Услуга')}<small>${formatDate(appointment.appointmentDate)} · ${escapeHtml(formatAppointmentStatus(appointment.status))}</small></span>
-      <select aria-label="Изменить статус записи ${appointment.id}" data-update-appointment="${appointment.id}">
-        ${['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'].map((status) => `<option value="${status}" ${status === appointment.status ? 'selected' : ''}>${escapeHtml(formatAppointmentStatus(status))}</option>`).join('')}
-      </select>
-    </div>
-  `).join('') || '<p>Записей пока нет.</p>';
-  $('#admin-appointments').querySelectorAll('[data-update-appointment]').forEach(enhanceSelect);
-  $('#admin-specialists').querySelectorAll('[data-edit-specialist-image]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const specialist = specialists.find((item) => String(item.id) === button.dataset.editSpecialistImage);
-      const enteredUrl = prompt(
-        `Ссылка на фото специалиста ${specialist.fullName}. Оставьте поле пустым, чтобы удалить фото.`,
-        specialist.imageUrl || ''
-      );
-      if (enteredUrl === null) return;
-
-      const imageUrl = enteredUrl.trim();
-      try {
-        await api(`/specialists/${specialist.id}`, {
-          method: 'PATCH',
-          body: { imageUrl: imageUrl || null },
-        });
-        await refreshCatalog();
-        await loadAdminData();
-        showToast(imageUrl ? 'Фото специалиста обновлено.' : 'Фото специалиста удалено.');
-      } catch (error) {
-        showToast(error.message, 'error');
-      }
-    });
-  });
   $('#admin-services').querySelectorAll('[data-delete-service]').forEach((button) => {
     button.addEventListener('click', async () => {
       if (!confirm('Удалить эту услугу?')) return;
@@ -780,17 +794,6 @@ async function loadAdminData() {
       });
     });
   });
-  $('#admin-appointments').querySelectorAll('[data-update-appointment]').forEach((select) => {
-    select.addEventListener('change', async () => {
-      try {
-        await api(`/appointments/${select.dataset.updateAppointment}`, { method: 'PATCH', body: { status: select.value } });
-        await loadAdminData();
-        showToast('Статус записи обновлён.');
-      } catch (error) {
-        showToast(error.message, 'error');
-      }
-    });
-  });
 }
 
 async function refreshCatalog() {
@@ -807,6 +810,7 @@ async function refreshCatalog() {
 
 $('#auth-switch').addEventListener('click', () => setAuthMode(state.authMode === 'login' ? 'register' : 'login'));
 $('#auth-close').addEventListener('click', () => authDialog.close());
+$('#booking-confirm-close').addEventListener('click', () => $('#booking-confirm-dialog').close());
 $('#menu-button').addEventListener('click', () => $('.main-nav').classList.toggle('open'));
 $('.main-nav').querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('.main-nav').classList.remove('open')));
 serviceSelect.addEventListener('change', updateBookingSpecialists);
@@ -829,6 +833,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
   };
   if (state.authMode === 'register') {
     payload.name = String(form.get('name')).trim();
+    payload.phone = String(form.get('phone')).trim();
   }
   try {
     const result = await api(`/auth/${state.authMode}`, { method: 'POST', body: payload, token: '' });
@@ -867,6 +872,8 @@ $('#booking-form').addEventListener('submit', async (event) => {
     appointmentDate: getLocalIsoDateTime(dateInput.value, state.selectedTime),
     notes: $('#booking-notes').value.trim() || undefined,
   };
+  const service = state.services.find((item) => item.id === payload.serviceId);
+  const specialist = state.specialists.find((item) => item.id === payload.specialistId);
   try {
     await api('/appointments', { method: 'POST', body: payload });
     formElement.reset();
@@ -877,9 +884,19 @@ $('#booking-form').addEventListener('submit', async (event) => {
     populateBookingSelects();
     updateBookingSubmit();
     slotsElement.textContent = 'Запись создана. Увидимся в студии!';
-    await loadAppointments();
-    showToast('Запись создана. Увидимся совсем скоро.');
-    $('#my-appointments').scrollIntoView({ behavior: 'smooth' });
+    showBookingConfirmation({
+      service,
+      specialist,
+      appointmentDate: payload.appointmentDate,
+      notes: payload.notes,
+    });
+    try {
+      await loadAppointments();
+    } catch (error) {
+      const feedback = $('#booking-confirm-feedback');
+      feedback.textContent = `Запись создана, но список записей не удалось обновить: ${error.message}`;
+      feedback.hidden = false;
+    }
   } catch (error) {
     if (error.message.includes('уже занято')) {
       await loadSlots();

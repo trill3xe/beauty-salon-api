@@ -4,6 +4,13 @@ import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
+const DEFAULT_SPECIALIST_PHOTOS = {
+  mollySantana: '/imgs/Molly%20Santana.jpg',
+  nailArtist: '/imgs/k3.png',
+  barberOne: "/imgs/pz'.jpg",
+  barberTwo: '/imgs/1oneam.jpg',
+};
+
 async function main() {
   await prisma.appointment.deleteMany();
   await prisma.service.deleteMany();
@@ -49,6 +56,7 @@ async function main() {
       fullName: 'Molly Santana',
       specialization: 'Топ-стилист / Колорист',
       bio: 'Опыт работы 7 лет, сложное окрашивание и уход за волосами.',
+      imageUrl: DEFAULT_SPECIALIST_PHOTOS.mollySantana,
       workStartHour: 10,
       workEndHour: 19,
       isActive: true,
@@ -60,6 +68,7 @@ async function main() {
       fullName: 'k3',
       specialization: 'Мастер ногтевого сервиса',
       bio: 'Аппаратный маникюр, наращивание и дизайн ногтей.',
+      imageUrl: DEFAULT_SPECIALIST_PHOTOS.nailArtist,
       workStartHour: 9,
       workEndHour: 18,
       isActive: true,
@@ -71,6 +80,7 @@ async function main() {
       fullName: 'pz\'',
       specialization: 'Барбер / Мужской стилист',
       bio: 'Мужские стрижки, оформление бороды и бритьё.',
+      imageUrl: DEFAULT_SPECIALIST_PHOTOS.barberOne,
       workStartHour: 10,
       workEndHour: 19,
       isActive: true,
@@ -82,6 +92,7 @@ async function main() {
       fullName: '1oneam',
       specialization: 'Барбер / Мужской стилист',
       bio: 'Мужские стрижки, оформление бороды и бритьё.',
+      imageUrl: DEFAULT_SPECIALIST_PHOTOS.barberTwo,
       workStartHour: 9,
       workEndHour: 18,
       isActive: true,
@@ -103,7 +114,7 @@ async function main() {
       title: 'Комбинированный маникюр с покрытием гель-лак',
       description: 'Обработка кутикулы, выравнивание базой и однотонное покрытие.',
       price: 9500,
-      durationMinutes: 90,
+      durationMinutes: 60,
       category: 'Ногтевой сервис',
     },
   });
@@ -134,7 +145,7 @@ async function main() {
         title: 'Сложное окрашивание Airtouch',
         description: 'Щадящее осветление с плавным переходом и тонированием.',
         price: 45000,
-        durationMinutes: 180,
+        durationMinutes: 120,
         category: 'Парикмахерский зал',
       },
       {
@@ -180,7 +191,7 @@ async function main() {
         serviceId: serviceManicure.id,
         appointmentDate: app2Start,
         endTime: app2End,
-        status: 'PENDING',
+        status: 'CONFIRMED',
         notes: 'Нюдовое покрытие.',
       },
       {
@@ -194,7 +205,7 @@ async function main() {
     ],
   });
 
-  console.log('Seed завершён: admin@salon.com / Admin123! и alina@mail.com / User123!');
+  console.log('Seed завершён: admin@salon.com / Admin123! и angela@mail.com / User123!');
 }
 
 main()
