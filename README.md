@@ -22,47 +22,49 @@ erDiagram
     SERVICES ||--o{ APPOINTMENTS : includes
 
     USERS {
-        int id PK
+        int id PK "autoincrement"
         string email UK
         string name
-        string phone
+        string phone "nullable"
         string password_hash
-        string role
-        datetime created_at
+        Role role "default USER"
+        datetime created_at "default now"
     }
 
     SPECIALISTS {
-        int id PK
+        int id PK "autoincrement"
         string full_name
         string specialization
-        string bio
+        string bio "nullable"
         string image_url "nullable"
-        int work_start_hour
-        int work_end_hour
-        boolean is_active
+        int work_start_hour "default 9"
+        int work_end_hour "default 19"
+        boolean is_active "default true"
     }
 
     SERVICES {
-        int id PK
+        int id PK "autoincrement"
         string title
-        string description
+        string description "nullable"
         int price
         int duration_minutes
         string category
     }
 
     APPOINTMENTS {
-        int id PK
+        int id PK "autoincrement"
         int user_id FK
         int specialist_id FK
         int service_id FK
         datetime appointment_date
         datetime end_time
-        string status
-        string notes
-        datetime created_at
+        AppointmentStatus status "default CONFIRMED"
+        string notes "nullable"
+        datetime created_at "default now"
     }
 ```
+
+`Role` содержит значения `USER` и `ADMIN`; `AppointmentStatus` — `PENDING`, `CONFIRMED`, `COMPLETED` и `CANCELLED`. Все поля обязательны, кроме явно отмеченных `nullable`; `email` уникален. Удаление пользователя или специалиста каскадно удаляет его записи; услугу, связанную с записями, удалить нельзя. Диаграмма соответствует моделям и ограничениям в `prisma/schema.prisma`.
 
 ---
 
@@ -464,19 +466,9 @@ npm start
 - **`PATCH /api/appointments/:id`** — изменить запись; `id` — положительный целый ID. Владелец может отменить только свою будущую запись; admin может переносить её и редактировать заметки, но не менять статус. Body пользователя: `{"status":"CANCELLED"}`; пример body admin: `{"notes":"Клиент подтвердил детали"}`. Ответ `200`: `{"success":true,"message":"Запись обновлена","data":{"id":4,"userId":4,"specialistId":1,"serviceId":1,"status":"CONFIRMED","notes":"Клиент подтвердил детали"}}`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
 - **`DELETE /api/appointments/:id`** — удалить запись; `id` — положительный целый ID. Доступ: владелец или admin. Body отсутствует. Ответ `200`: `{"success":true,"message":"Запись удалена"}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 
-## Автоматические тесты
-
-Запустите из корня проекта:
-
-```bash
-npm test
-```
-
-Тесты используют встроенный `node:test` и не требуют подключения к PostgreSQL; они проверяют валидацию входных данных, доступ по ролям и сопоставление услуг со специализацией мастера. Полный сценарий CRUD и проверку работы с PostgreSQL дополнительно выполняйте по шагам Postman ниже.
-
 ## Ручная проверка API в Postman
 
-Перед проверкой запустите PostgreSQL и API (`npm start`). Для тестовых учётных записей заполните учебную базу командой `npx prisma db seed`. **Seed-скрипт очищает существующие таблицы перед заполнением**; не запускайте его на базе с нужными данными.
+Автоматические Node.js-тесты в проекте не используются: проверка API выполняется вручную в Postman. Перед проверкой запустите PostgreSQL и API (`npm start`). Для тестовых учётных записей заполните учебную базу командой `npx prisma db seed`. **Seed-скрипт очищает существующие таблицы перед заполнением**; не запускайте его на базе с нужными данными.
 
 Создайте Postman environment и задайте переменные:
 
