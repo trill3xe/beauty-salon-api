@@ -8,6 +8,9 @@ const state = {
   slotRequestId: 0,
   specialistRequestId: 0,
   serviceRequestId: 0,
+  adminAppointmentPage: 1,
+  appointmentsRequestId: 0,
+  appointmentSearchTimer: null,
   toastTimer: null,
 };
 
@@ -682,6 +685,9 @@ function updateHeader() {
   $('#appointments-nav').textContent = isAdmin ? 'Записи клиентов' : 'Мои записи';
   $('#appointments-eyebrow').textContent = isAdmin ? 'ЗАПИСИ КЛИЕНТОВ' : 'ЛИЧНЫЙ КАБИНЕТ';
   $('#appointments-title').innerHTML = isAdmin ? 'Записи<br /><em>клиентов.</em>' : 'Мои<br /><em>записи.</em>';
+  $('#client-list-controls').hidden = !isAdmin;
+  $('#client-list-summary').hidden = !isAdmin;
+  $('#client-pagination').hidden = !isAdmin;
   $('#admin-nav').hidden = !isAdmin;
   $('#my-appointments').hidden = !state.user;
   if (!state.user) {
@@ -708,12 +714,42 @@ function logout(showMessage = true) {
 
 async function loadAppointments() {
   const container = $('#appointments-list');
-  const appointments = await api('/appointments');
+  const isAdmin = state.user?.role === 'ADMIN';
+  const requestId = ++state.appointmentsRequestId;
+  let appointments;
+  let pagination;
+
+  if (isAdmin) {
+    const params = new URLSearchParams({
+      page: String(state.adminAppointmentPage),
+      limit: '20',
+      category: $('#client-category').value,
+    });
+    const search = $('#client-search').value.trim();
+    const specialistId = $('#client-specialist').value;
+    const serviceId = $('#client-service').value;
+    if (search) params.set('search', search);
+    if (specialistId) params.set('specialistId', specialistId);
+    if (serviceId) params.set('serviceId', serviceId);
+
+    const result = await api(`/appointments?${params.toString()}`);
+    if (requestId !== state.appointmentsRequestId) return;
+    appointments = result.items;
+    pagination = result.pagination;
+    $('#client-list-summary').textContent = `Найдено записей: ${pagination.total}`;
+    $('#client-pagination').hidden = pagination.pages <= 1;
+    $('#client-page-label').textContent = `${pagination.page} / ${Math.max(pagination.pages, 1)}`;
+    $('#client-page-prev').disabled = pagination.page <= 1;
+    $('#client-page-next').disabled = pagination.page >= pagination.pages;
+  } else {
+    appointments = await api('/appointments');
+    if (requestId !== state.appointmentsRequestId) return;
+  }
+
   if (!appointments.length) {
-    container.innerHTML = '<div class="loading-card">Записей нет.</div>';
+    container.innerHTML = `<div class="loading-card">${isAdmin ? 'По заданным фильтрам записей не найдено.' : 'Записей нет.'}</div>`;
     return;
   }
-  const isAdmin = state.user?.role === 'ADMIN';
   container.innerHTML = appointments.map((item) => {
     const canCancel =
       !isAdmin &&
@@ -763,6 +799,16 @@ async function loadAdminData() {
     api('/services'),
     api('/specialists'),
   ]);
+  const selectedSpecialist = $('#client-specialist').value;
+  const selectedService = $('#client-service').value;
+  $('#client-specialist').innerHTML = '<option value="">Все специалисты</option>' + specialists.map((specialist) =>
+    `<option value="${specialist.id}">${escapeHtml(specialist.fullName)}</option>`
+  ).join('');
+  $('#client-service').innerHTML = '<option value="">Все услуги</option>' + services.map((service) =>
+    `<option value="${service.id}">${escapeHtml(service.title)}</option>`
+  ).join('');
+  $('#client-specialist').value = selectedSpecialist;
+  $('#client-service').value = selectedService;
   $('#admin-service-count').textContent = `(${services.length})`;
   $('#admin-specialist-count').textContent = `(${specialists.length})`;
   $('#admin-services').innerHTML = services.map((service) => `
@@ -851,6 +897,36 @@ $('#profile-logout').addEventListener('click', () => {
 $('#booking-confirm-close').addEventListener('click', () => $('#booking-confirm-dialog').close());
 $('#menu-button').addEventListener('click', () => $('.main-nav').classList.toggle('open'));
 $('.main-nav').querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('.main-nav').classList.remove('open')));
+
+function reloadAdminAppointments() {
+  state.adminAppointmentPage = 1;
+  loadAppointments().catch((error) => showToast(error.message, 'error'));
+}
+
+$('#client-search').addEventListener('input', () => {
+  clearTimeout(state.appointmentSearchTimer);
+  state.appointmentSearchTimer = setTimeout(reloadAdminAppointments, 250);
+});
+['client-category', 'client-specialist', 'client-service'].forEach((id) => {
+  $(`#${id}`).addEventListener('change', reloadAdminAppointments);
+});
+$('#client-filter-reset').addEventListener('click', () => {
+  $('#client-search').value = '';
+  $('#client-category').value = 'all';
+  $('#client-specialist').value = '';
+  $('#client-service').value = '';
+  reloadAdminAppointments();
+});
+$('#client-page-prev').addEventListener('click', () => {
+  if (state.adminAppointmentPage <= 1) return;
+  state.adminAppointmentPage -= 1;
+  loadAppointments().catch((error) => showToast(error.message, 'error'));
+});
+$('#client-page-next').addEventListener('click', () => {
+  state.adminAppointmentPage += 1;
+  loadAppointments().catch((error) => showToast(error.message, 'error'));
+});
+
 serviceSelect.addEventListener('change', updateBookingSpecialists);
 specialistSelect.addEventListener('change', () => {
   if (serviceSelect.value) loadSlots();

@@ -8,8 +8,8 @@ import {
 
 export async function listAppointments(req, res, next) {
   try {
-    const items = await getAllAppointments(req.user, req.query);
-    res.status(200).json({ success: true, data: items });
+    const result = await getAllAppointments(req.user, req.query);
+    res.status(200).json({ success: true, data: result });
   } catch (err) {
     next(err);
   }

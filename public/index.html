@@ -153,7 +153,37 @@
             <h2 id="appointments-title">Мои<br /><em>записи.</em></h2>
           </div>
         </div>
+        <div class="client-list-controls" id="client-list-controls" hidden>
+          <label class="client-search">
+            <span>ПОИСК КЛИЕНТА</span>
+            <input id="client-search" type="search" placeholder="Имя, email или телефон" autocomplete="off" />
+          </label>
+          <label>
+            <span>КАТЕГОРИЯ</span>
+            <select id="client-category">
+              <option value="all">Все записи</option>
+              <option value="active">Предстоящие</option>
+              <option value="completed">Завершённые</option>
+              <option value="cancelled">Отменённые</option>
+            </select>
+          </label>
+          <label>
+            <span>СПЕЦИАЛИСТ</span>
+            <select id="client-specialist"><option value="">Все специалисты</option></select>
+          </label>
+          <label>
+            <span>УСЛУГА</span>
+            <select id="client-service"><option value="">Все услуги</option></select>
+          </label>
+          <button class="client-filter-reset" id="client-filter-reset" type="button">СБРОСИТЬ</button>
+        </div>
+        <p class="client-list-summary" id="client-list-summary" aria-live="polite" hidden></p>
         <div id="appointments-list" class="appointments-list"></div>
+        <div class="client-pagination" id="client-pagination" hidden>
+          <button type="button" id="client-page-prev">← НАЗАД</button>
+          <span id="client-page-label"></span>
+          <button type="button" id="client-page-next">ДАЛЕЕ →</button>
+        </div>
       </div>
     </section>
 

@@ -142,31 +142,110 @@ export async function getAllAppointments(currentUser, query = {}) {
   ) {
     errors.status = `status должен быть одним из: ${ALLOWED_STATUSES.join(', ')}`;
   }
+  if (
+    query.serviceId !== undefined &&
+    (typeof query.serviceId !== 'string' || !/^[1-9]\d*$/.test(query.serviceId))
+  ) {
+    errors.serviceId = 'serviceId должен быть положительным целым числом';
+  }
+  if (
+    query.category !== undefined &&
+    !['all', 'active', 'completed', 'cancelled'].includes(query.category)
+  ) {
+    errors.category = 'category должен быть одним из: all, active, completed, cancelled';
+  }
+
+  const isAdmin = currentUser.role === 'ADMIN';
+  const shouldPaginate = isAdmin && (query.page !== undefined || query.limit !== undefined);
+  const page =
+    query.page === undefined
+      ? 1
+      : typeof query.page === 'string' && /^[1-9]\d*$/.test(query.page)
+        ? Number(query.page)
+        : NaN;
+  const limit =
+    query.limit === undefined
+      ? 20
+      : typeof query.limit === 'string' && /^[1-9]\d*$/.test(query.limit)
+        ? Number(query.limit)
+        : NaN;
+  if (shouldPaginate && !Number.isSafeInteger(page)) {
+    errors.page = 'page должен быть положительным целым числом';
+  }
+  if (shouldPaginate && (!Number.isSafeInteger(limit) || limit > 100)) {
+    errors.limit = 'limit должен быть целым числом от 1 до 100';
+  }
+  if (
+    query.search !== undefined &&
+    (typeof query.search !== 'string' || query.search.length > 100)
+  ) {
+    errors.search = 'search должен быть строкой не длиннее 100 символов';
+  }
   if (Object.keys(errors).length > 0) {
     throw ApiError.badRequest('Некорректные параметры фильтрации записей', errors);
   }
 
-  if (currentUser.role !== 'ADMIN') {
+  if (!isAdmin) {
     where.userId = currentUser.id;
   } else if (query.userId !== undefined) {
     where.userId = Number(query.userId);
   }
 
-  if (query.status !== undefined) {
+  if (query.category === 'active') {
+    where.status = { in: ['PENDING', 'CONFIRMED'] };
+  } else if (query.category === 'completed') {
+    where.status = 'COMPLETED';
+  } else if (query.category === 'cancelled') {
+    where.status = 'CANCELLED';
+  } else if (query.status !== undefined) {
     where.status = query.status.toUpperCase();
   }
 
   if (query.specialistId !== undefined) {
     where.specialistId = Number(query.specialistId);
   }
+  if (query.serviceId !== undefined) {
+    where.serviceId = Number(query.serviceId);
+  }
+
+  if (isAdmin && typeof query.search === 'string' && query.search.trim()) {
+    const search = query.search.trim();
+    where.user = {
+      OR: [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+      ],
+    };
+  }
 
   await updateAppointmentStatuses();
 
-  return prisma.appointment.findMany({
+  const findManyOptions = {
     where,
     include: APPOINTMENT_INCLUDE,
     orderBy: { appointmentDate: 'asc' },
-  });
+  };
+
+  if (!shouldPaginate) {
+    return prisma.appointment.findMany(findManyOptions);
+  }
+
+  const skip = (page - 1) * limit;
+  const [items, total] = await Promise.all([
+    prisma.appointment.findMany({ ...findManyOptions, skip, take: limit }),
+    prisma.appointment.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    },
+  };
 }
 
 export async function getAppointmentById(rawId, currentUser) {

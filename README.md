@@ -164,7 +164,7 @@ npm start
 | `GET /api/specialists`, `GET /api/specialists/:id` | + | + | + |
 | `GET /api/specialists/:id/schedule?date=YYYY-MM-DD` | + | + | + |
 | `POST / PATCH / DELETE /api/specialists` | - (401) | - (403) | + |
-| `GET /api/appointments` | - (401) | Только свои | Все записи |
+| `GET /api/appointments` | - (401) | Только свои записи | Все записи (поиск, фильтры, страницы) |
 | `GET /api/appointments/:id` | - (401) | Только свою (иначе 403) | Любую |
 | `POST /api/appointments` | - (401) | На себя (`req.user.id`) | На себя |
 | `PATCH /api/appointments/:id` | - (401) | Отмена своей будущей записи (`CANCELLED`) | Перенос времени, заметки; статус меняется автоматически |
@@ -430,9 +430,12 @@ npm start
 ### 5. Записи клиентов (`/api/appointments`)
 
 #### `GET /api/appointments`
-- **Назначение:** получение списка записей с подтягиванием клиента, специалиста и услуги (`include`/`select`). Клиент (`USER`) получает только свои записи, администратор (`ADMIN`) — все записи салона (поддерживаются фильтры `?status=...&specialistId=...&userId=...`).
+- **Назначение:** получение записей с данными клиента, специалиста и услуги. Пользователь получает массив только своих записей. Для администратора доступны поиск и фильтры; передача `page` или `limit` включает постраничный ответ (по умолчанию 20 записей, максимум 100). Без `page`/`limit` сохраняется прежний ответ со всем списком.
+- **Фильтры администратора:** `search` — поиск по имени, email или телефону клиента; `category` — `all`, `active`, `completed`, `cancelled`; также `specialistId`, `serviceId`, `userId` и `status`.
+- **Пример:** `GET /api/appointments?page=1&limit=20&search=Айдана&category=active&specialistId=1`.
+- **Ответ с пагинацией:** `{"success":true,"data":{"items":[...],"pagination":{"page":1,"limit":20,"total":47,"pages":3}}}`. В непостраничном ответе `data` остаётся массивом записей.
 - **Доступ:** `USER`, `ADMIN`
-- **Коды:** `200 OK`, `401 Unauthorized`.
+- **Коды:** `200 OK`, `400 Bad Request`, `401 Unauthorized`.
 
 #### `GET /api/appointments/:id`
 - **Назначение:** получение конкретной записи по ID.
@@ -548,7 +551,7 @@ npm start
 
 ### Записи
 
-- **`GET /api/appointments`** — список записей с клиентом, специалистом и услугой; query-параметры: `status`, `specialistId`, `userId` (фильтр `userId` действует только для admin). Доступ: user/admin. Body отсутствует. Ответ `200`: `{"success":true,"data":[{"id":1,"userId":2,"specialistId":1,"serviceId":1,"appointmentDate":"2026-12-02T05:00:00.000Z","endTime":"2026-12-02T06:00:00.000Z","status":"CONFIRMED","user":{"id":2,"name":"Анжела","email":"angela@mail.com","phone":"+71111111111","role":"USER"},"specialist":{"id":1,"fullName":"Molly Santana"},"service":{"id":1,"title":"Женская модельная стрижка + укладка","price":12000,"durationMinutes":60,"category":"Парикмахерский зал"}}]}`. Ошибки: `400`, `401`, `500`.
+- **`GET /api/appointments`** — список записей. Фильтры и пагинация администратора описаны выше; пользователь получает только свои записи. Доступ: user/admin. Body отсутствует. Ошибки: `400`, `401`, `500`.
 - **`GET /api/appointments/:id`** — получить запись; `id` — положительный целый ID. Доступ: владелец или admin. Body отсутствует. Ответ `200`: `{"success":true,"data":{"id":1,"userId":4,"specialistId":1,"serviceId":1,"status":"CONFIRMED","user":{"id":4,"name":"Айдана Бекова"},"specialist":{"id":1,"fullName":"Елена Морозова"},"service":{"id":1,"title":"Стрижка"}}}`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 - **`POST /api/appointments`** — создать запись; `endTime` рассчитывается по длительности услуги, владелец берётся из JWT. Доступ: user/admin. Body: `{"specialistId":1,"serviceId":1,"appointmentDate":"2026-12-02T11:00:00+05:00","notes":"Не убирать длину"}`. Ответ `201`: `{"success":true,"message":"Запись создана","data":{"id":4,"userId":4,"specialistId":1,"serviceId":1,"appointmentDate":"2026-12-02T06:00:00.000Z","endTime":"2026-12-02T07:00:00.000Z","status":"CONFIRMED","notes":"Не убирать длину"}}`. Ошибки: `400`, `401`, `404`, `409`, `500`.
 - **`PATCH /api/appointments/:id`** — изменить запись; `id` — положительный целый ID. Владелец может отменить только свою будущую запись; admin может переносить её и редактировать заметки, но не менять статус. Body пользователя: `{"status":"CANCELLED"}`; пример body admin: `{"notes":"Клиент подтвердил детали"}`. Ответ `200`: `{"success":true,"message":"Запись обновлена","data":{"id":4,"userId":4,"specialistId":1,"serviceId":1,"status":"CONFIRMED","notes":"Клиент подтвердил детали"}}`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
