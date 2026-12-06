@@ -23,6 +23,7 @@ const slotsElement = $('#time-slots');
 const selectedTimeElement = $('#selected-time');
 const bookingSubmitButton = $('.booking-submit');
 const authDialog = $('#auth-dialog');
+const profileDialog = $('#profile-dialog');
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -135,6 +136,13 @@ function renderBookingDates() {
 function showToast(message, type = 'success') {
   if (authDialog.open) {
     const feedback = $('#auth-feedback');
+    feedback.textContent = message;
+    feedback.classList.toggle('error', type === 'error');
+    feedback.hidden = false;
+    return;
+  }
+  if (profileDialog.open) {
+    const feedback = $('#profile-feedback');
     feedback.textContent = message;
     feedback.classList.toggle('error', type === 'error');
     feedback.hidden = false;
@@ -628,6 +636,31 @@ function setAuthMode(mode) {
     : 'Нет аккаунта? <span>Зарегистрироваться</span>';
 }
 
+async function openProfile() {
+  if (!state.token) {
+    openAuth('login');
+    return;
+  }
+
+  const feedback = $('#profile-feedback');
+  feedback.hidden = true;
+  feedback.textContent = '';
+  feedback.classList.remove('error');
+
+  try {
+    const profile = await api('/users/me');
+    state.user = profile;
+    localStorage.setItem('sonder-user', JSON.stringify(profile));
+    $('#profile-name').value = profile.name || '';
+    $('#profile-phone').value = profile.phone || '';
+    $('#profile-email').value = profile.email || '';
+    $('#profile-email-password').value = '';
+    profileDialog.showModal();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
 function showBookingConfirmation({ service, specialist, appointmentDate, notes }) {
   $('#booking-confirm-service').textContent = service?.title || 'Услуга';
   $('#booking-confirm-specialist').textContent = specialist?.fullName || 'Специалист';
@@ -658,7 +691,7 @@ function updateHeader() {
     return;
   }
   button.textContent = `${state.user.name.split(' ')[0]} · Выйти`;
-  button.onclick = () => logout();
+  button.onclick = () => openProfile();
   $('#admin-panel').hidden = !isAdmin;
   loadAppointments().catch((error) => showToast(error.message, 'error'));
   if (isAdmin) loadAdminData().catch((error) => showToast(error.message, 'error'));
@@ -810,6 +843,11 @@ async function refreshCatalog() {
 
 $('#auth-switch').addEventListener('click', () => setAuthMode(state.authMode === 'login' ? 'register' : 'login'));
 $('#auth-close').addEventListener('click', () => authDialog.close());
+$('#profile-close').addEventListener('click', () => profileDialog.close());
+$('#profile-logout').addEventListener('click', () => {
+  profileDialog.close();
+  logout();
+});
 $('#booking-confirm-close').addEventListener('click', () => $('#booking-confirm-dialog').close());
 $('#menu-button').addEventListener('click', () => $('.main-nav').classList.toggle('open'));
 $('.main-nav').querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('.main-nav').classList.remove('open')));
@@ -845,6 +883,53 @@ $('#auth-form').addEventListener('submit', async (event) => {
     formElement.reset();
     updateHeader();
     showToast(state.authMode === 'register' ? 'Регистрация прошла успешно.' : 'Вход выполнен.');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+$('#profile-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const payload = {
+    name: String(form.get('name')).trim(),
+    phone: String(form.get('phone')).trim(),
+  };
+
+  try {
+    const result = await api('/users/me', { method: 'PATCH', body: payload });
+    state.token = result.token;
+    state.user = result.user;
+    localStorage.setItem('sonder-token', state.token);
+    localStorage.setItem('sonder-user', JSON.stringify(state.user));
+    $('#profile-name').value = state.user.name;
+    $('#profile-phone').value = state.user.phone || '';
+    $('#profile-email').value = state.user.email;
+    updateHeader();
+    showToast('Профиль обновлён.');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+$('#profile-email-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const payload = {
+    email: String(form.get('email')).trim(),
+    password: String(form.get('password')),
+  };
+
+  try {
+    const result = await api('/users/me/email', { method: 'PATCH', body: payload });
+    state.token = result.token;
+    state.user = result.user;
+    localStorage.setItem('sonder-token', state.token);
+    localStorage.setItem('sonder-user', JSON.stringify(state.user));
+    $('#profile-email').value = state.user.email;
+    $('#profile-email-password').value = '';
+    updateHeader();
+    showToast('Email обновлён.');
   } catch (error) {
     showToast(error.message, 'error');
   }

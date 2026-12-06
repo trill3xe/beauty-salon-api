@@ -1482,6 +1482,37 @@ h2 {
   display: none;
 }
 
+.profile-dialog {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.profile-email-form {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid #cfccc3;
+}
+
+.profile-dialog .button-light {
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  background: transparent;
+}
+
+.profile-logout {
+  width: 100%;
+  margin-top: 22px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid #cfccc3;
+  background: transparent;
+  color: #7d2929;
+  font: 11px var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
 .booking-confirm-dialog {
   width: min(760px, calc(100% - 32px));
   max-height: min(90vh, 900px);

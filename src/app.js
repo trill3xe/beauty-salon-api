@@ -5,6 +5,7 @@ import authRoutes from './routes/authRoutes.js';
 import serviceRoutes from './routes/serviceRoutes.js';
 import specialistRoutes from './routes/specialistRoutes.js';
 import appointmentRoutes from './routes/appointmentRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { ApiError } from './utils/ApiError.js';
 
@@ -31,6 +32,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/specialists', specialistRoutes);
 app.use('/api/appointments', appointmentRoutes);
+app.use('/api/users', profileRoutes);
 
 app.use((req, res, next) => {
   next(ApiError.notFound(`Маршрут ${req.method} ${req.originalUrl} не найден`));

@@ -158,6 +158,7 @@ npm start
 | Маршрут | `guest` | `USER` | `ADMIN` |
 | :--- | :---: | :---: | :---: |
 | `POST /api/auth/register`, `POST /api/auth/login` | + | + | + |
+| `GET /api/users/me`, `PATCH /api/users/me`, `PATCH /api/users/me/email` | - (401) | Только свой профиль | Только свой профиль |
 | `GET /api/services`, `GET /api/services/:id` | + | + | + |
 | `POST / PATCH / DELETE /api/services` | - (401) | - (403) | + |
 | `GET /api/specialists`, `GET /api/specialists/:id` | + | + | + |
@@ -242,7 +243,88 @@ npm start
 
 ---
 
-### 2. Услуги салона (`/api/services`)
+### 2. Профиль пользователя (`/api/users/me`)
+
+Все маршруты профиля требуют заголовок `Authorization: Bearer <JWT_TOKEN>`.
+
+#### `GET /api/users/me`
+- **Назначение:** получить актуальные данные профиля текущего пользователя.
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": 4,
+    "email": "client@mail.com",
+    "name": "Айдана Бекова",
+    "phone": "+77015556677",
+    "role": "USER",
+    "createdAt": "2026-11-26T17:00:00.000Z"
+  }
+}
+```
+
+#### `PATCH /api/users/me`
+- **Назначение:** изменить имя и/или номер телефона текущего пользователя.
+- **Request Body:** передайте хотя бы одно поле.
+```json
+{
+  "name": "Айдана Нурланова",
+  "phone": "+77015556688"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Профиль обновлён",
+  "data": {
+    "user": {
+      "id": 4,
+      "email": "client@mail.com",
+      "name": "Айдана Нурланова",
+      "phone": "+77015556688",
+      "role": "USER",
+      "createdAt": "2026-11-26T17:00:00.000Z"
+    },
+    "token": "<обновлённый JWT>"
+  }
+}
+```
+Для удаления номера передайте `"phone": null` или `""`. Неизвестные поля отклоняются. Ошибки: `400`, `401`.
+
+#### `PATCH /api/users/me/email`
+- **Назначение:** сменить email с подтверждением текущего пароля.
+- **Request Body:**
+```json
+{
+  "email": "new-client@mail.com",
+  "password": "Password123!"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Email обновлён",
+  "data": {
+    "user": {
+      "id": 4,
+      "email": "new-client@mail.com",
+      "name": "Айдана Нурланова",
+      "phone": "+77015556688",
+      "role": "USER",
+      "createdAt": "2026-11-26T17:00:00.000Z"
+    },
+    "token": "<обновлённый JWT>"
+  }
+}
+```
+Ошибки: `400` (некорректные данные), `401` (текущий пароль неверен), `409` (email занят).
+
+---
+
+### 3. Услуги салона (`/api/services`)
 
 #### `GET /api/services`
 - **Назначение:** получение списка услуг (поддерживаются query-параметры `?category=...` и `?specialistId=...`).
@@ -292,7 +374,7 @@ npm start
 
 ---
 
-### 3. Специалисты и расписание (`/api/specialists`)
+### 4. Специалисты и расписание (`/api/specialists`)
 
 #### `GET /api/specialists` и `GET /api/specialists/:id`
 - **Назначение:** список специалистов (необязательный фильтр `?serviceId=...`) и детальная карточка мастера с активными записями (связанный запрос Prisma `include`/`select`).
@@ -345,7 +427,7 @@ npm start
 
 ---
 
-### 4. Записи клиентов (`/api/appointments`)
+### 5. Записи клиентов (`/api/appointments`)
 
 #### `GET /api/appointments`
 - **Назначение:** получение списка записей с подтягиванием клиента, специалиста и услуги (`include`/`select`). Клиент (`USER`) получает только свои записи, администратор (`ADMIN`) — все записи салона (поддерживаются фильтры `?status=...&specialistId=...&userId=...`).
@@ -440,6 +522,12 @@ npm start
 
 - **`POST /api/auth/register`** — публичная регистрация. Body: `{"email":"client@mail.com","password":"Password123!","name":"Айдана Бекова","phone":"+77015556677"}`. Ответ `201`: `{"success":true,"message":"Регистрация прошла успешно","data":{"user":{"id":4,"email":"client@mail.com","name":"Айдана Бекова","phone":"+77015556677","role":"USER","createdAt":"2026-11-26T17:00:00.000Z"},"token":"<JWT>"}}`. Ошибки: `400`, `409`, `500`.
 - **`POST /api/auth/login`** — публичный вход. Body: `{"email":"client@mail.com","password":"Password123!"}`. Ответ `200`: `{"success":true,"message":"Вход выполнен успешно","data":{"user":{"id":4,"email":"client@mail.com","name":"Айдана Бекова","phone":"+77015556677","role":"USER","createdAt":"2026-11-26T17:00:00.000Z"},"token":"<JWT>"}}`. Ошибки: `400`, `401`, `500`.
+
+### Профиль
+
+- **`GET /api/users/me`** — получить профиль текущего пользователя. Доступ: user/admin. Ответ `200`, данные пользователя. Ошибки: `401`, `404`, `500`.
+- **`PATCH /api/users/me`** — изменить переданные поля `name` и/или `phone`. Для удаления номера передайте `null` или пустую строку. Ответ `200`: профиль и обновлённый JWT. Ошибки: `400`, `401`, `404`, `500`.
+- **`PATCH /api/users/me/email`** — сменить email. Body: `{"email":"new@mail.com","password":"Password123!"}`. Требуется текущий пароль. Ответ `200`: профиль и обновлённый JWT. Ошибки: `400`, `401`, `409`, `500`.
 
 ### Услуги
 
